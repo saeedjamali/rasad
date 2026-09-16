@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/dates";
 import Pagination from "@/components/Pagination";
 import { usePagedList } from "@/lib/usePagedList";
 import ExcelImport from "@/components/ExcelImport";
+import { requestResultDest, requestResultTransferType } from "@/lib/requestDisplay";
 
 export default function RequestsPage() {
   const { list, page, limit, total, pages, apply } = usePagedList();
@@ -74,8 +75,8 @@ export default function RequestsPage() {
         <div className="card p-4 space-y-3">
           <h2 className="font-bold">بارگذاری گروهی نتایج</h2>
           <p className="text-sm text-slate-600">
-            قالب اکسل دو شیت دارد: شیت «نتایج» برای کد پرسنلی، وضعیت درخواست، توضیحات و مقصد نهایی منتقل‌شده (اختیاری)؛ شیت «وضعیت‌های مجاز» برای کپی دقیق وضعیت‌ها.
-            برای هر کد پرسنلی فقط جدیدترین درخواست به‌روز می‌شود و درخواست‌های قبلی دست‌نخورده می‌مانند. اگر وضعیت «تایید درخواست» یا «رد درخواست» باشد، همان پیامک بررسی نهایی موردی برای پرسنل ارسال می‌شود. مقصد نهایی فقط برای تایید درخواست در کارت بررسی نهایی و گردش کار دیده می‌شود.
+            قالب اکسل دو شیت دارد: شیت «نتایج» برای کد پرسنلی، وضعیت درخواست، توضیحات، مقصد نهایی منتقل‌شده و نوع انتقال (موقت / دائم، اختیاری)؛ شیت «وضعیت‌های مجاز» برای کپی دقیق وضعیت‌ها.
+            برای هر کد پرسنلی فقط جدیدترین درخواست به‌روز می‌شود و درخواست‌های قبلی دست‌نخورده می‌مانند. اگر وضعیت «تایید درخواست» یا «رد درخواست» باشد، همان پیامک بررسی نهایی موردی برای پرسنل ارسال می‌شود. مقصد نهایی و نوع انتقال فقط برای تایید درخواست ذخیره و نمایش داده می‌شود.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <a className="btn-outline" href="/api/requests/results/template">
@@ -97,6 +98,8 @@ export default function RequestsPage() {
               <th>دسته‌بندی</th>
               <th>منطقه</th>
               <th>وضعیت</th>
+              <th>مقصد نهایی</th>
+              <th>نوع انتقال</th>
               <th>به‌روزرسانی</th>
               <th></th>
             </tr>
@@ -116,6 +119,8 @@ export default function RequestsPage() {
                 <td>
                   <StatusBadge status={r.status} result={r.result} />
                 </td>
+                <td>{requestResultDest(r) || "—"}</td>
+                <td>{requestResultTransferType(r) || "—"}</td>
                 <td>{formatDateTime(r.updatedAt)}</td>
                 <td>
                   <Link className="btn-outline" href={`/app/requests/${r._id}`}>

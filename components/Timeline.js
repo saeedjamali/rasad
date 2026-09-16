@@ -167,6 +167,9 @@ export default function Timeline({ logs, forUser, showExactDecision = false, ass
               {destText ? (
                 <p className="mt-1 text-xs text-sky-800">مقصد نهایی منتقل شده: {destText}</p>
               ) : null}
+              {l.extra?.transferTypeLabel ? (
+                <p className="mt-1 text-xs text-sky-800">نوع انتقال: {l.extra.transferTypeLabel}</p>
+              ) : null}
               {l.comment ? <p className="mt-2 text-sm whitespace-pre-wrap">{l.comment}</p> : null}
               {l.attachments?.length ? <AttachmentPreview files={l.attachments} compact /> : null}
             </div>

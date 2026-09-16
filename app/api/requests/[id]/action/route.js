@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { fail, json, readJson, clientIp } from "@/lib/http";
 import { addAudit, addRequestLog } from "@/lib/logging";
 import { ROLES, STATUSES } from "@/lib/constants";
-import { applyAdminRequestStatus, notifyIfFinalReview } from "@/lib/requestAdminStatus";
+import { applyAdminRequestStatus, notifyIfFinalReview, parseTransferType } from "@/lib/requestAdminStatus";
+import { approvedResultLogExtra } from "@/lib/requestDisplay";
 import { districtLogFields } from "@/lib/regions";
 import Request from "@/models/Request";
 import Region from "@/models/Region";
@@ -286,10 +287,16 @@ export async function POST(req, { params }) {
       item.assignedDistrictName = region.districtName;
     }
     let dest = null;
-    if (next === STATUSES.REVIEW_RESULT && body.result === "approved" && body.destCode) {
-      const destRegion = await Region.findOne({ districtCode: body.destCode });
-      if (!destRegion) return fail("منطقه مقصد نهایی نامعتبر است");
-      dest = destRegion;
+    let transferType = "";
+    if (next === STATUSES.REVIEW_RESULT && body.result === "approved") {
+      if (body.destCode) {
+        const destRegion = await Region.findOne({ districtCode: body.destCode });
+        if (!destRegion) return fail("منطقه مقصد نهایی نامعتبر است");
+        dest = destRegion;
+      }
+      const kind = parseTransferType(body.transferType);
+      if (kind.error) return fail(kind.error);
+      transferType = kind.value;
     }
     const applied = applyAdminRequestStatus(item, {
       next,
@@ -297,6 +304,7 @@ export async function POST(req, { params }) {
       userId: user._id,
       comment,
       dest,
+      transferType,
     });
     if (applied.error) return fail(applied.error);
     await item.save();
@@ -312,13 +320,7 @@ export async function POST(req, { params }) {
       visibleToUser: true,
       extra: {
         result: item.result,
-        ...(item.result === "approved" && (item.resultDestCode || item.resultDestName)
-          ? {
-              destCode: item.resultDestCode,
-              destName: item.resultDestName,
-              destLabel: [item.resultDestCode, item.resultDestName].filter(Boolean).join(" — "),
-            }
-          : {}),
+        ...approvedResultLogExtra(item),
         ...(item.assignedDistrictCode
           ? districtLogFields({
               districtCode: item.assignedDistrictCode,

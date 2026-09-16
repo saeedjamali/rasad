@@ -38,6 +38,7 @@ const schema = new Schema(
     resultNote: { type: String, default: "" },
     resultDestCode: { type: String, default: "" },
     resultDestName: { type: String, default: "" },
+    resultTransferType: { type: String, default: "" },
     assignedDistrictCode: String,
     assignedDistrictName: String,
     districtInquiryNote: { type: String, default: "" },

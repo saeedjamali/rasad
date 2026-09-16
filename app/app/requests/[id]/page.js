@@ -8,7 +8,7 @@ import StatusBadge from "@/components/StatusBadge";
 import FilePicker from "@/components/FilePicker";
 import { AttachmentPreview } from "@/components/AttachmentPreview";
 import RegionSelect, { applicantRegionValue } from "@/components/RegionSelect";
-import { APPLICANT_FIELDS, PERSONNEL_VISIBLE_FIELDS, RESULT_LABELS, ROLES, STATUSES, STATUS_LABELS, applicantFullName } from "@/lib/constants";
+import { APPLICANT_FIELDS, PERSONNEL_VISIBLE_FIELDS, RESULT_LABELS, RESULT_TRANSFER_TYPE_LABELS, ROLES, STATUSES, STATUS_LABELS, applicantFullName } from "@/lib/constants";
 import { CategoryBadges } from "@/components/CategoryBadges";
 import FinalResultNote from "@/components/FinalResultNote";
 import Feedback, { ActionRow } from "@/components/Feedback";
@@ -42,6 +42,7 @@ export default function RequestDetailPage() {
   const [adminStatus, setAdminStatus] = useState("");
   const [adminResult, setAdminResult] = useState("");
   const [resultDestCode, setResultDestCode] = useState("");
+  const [resultTransferType, setResultTransferType] = useState("");
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("error");
   const [busy, setBusy] = useState(false);
@@ -54,6 +55,7 @@ export default function RequestDetailPage() {
     setAdminStatus(d.item?.status || "");
     setAdminResult(d.item?.result === "rejected" || d.item?.result === "approved" ? d.item.result : "");
     setResultDestCode(d.item?.result === "approved" ? d.item?.resultDestCode || "" : "");
+    setResultTransferType(d.item?.result === "approved" ? d.item?.resultTransferType || "" : "");
     setDistrictCode(d.item?.assignedDistrictCode || "");
     if (u.user?.activeRole === ROLES.province_transfer && d.item?.status === STATUSES.WAITING_PROVINCE_REVIEW) {
       await api(`/api/requests/${id}/enter`, { method: "POST" });
@@ -315,6 +317,15 @@ export default function RequestDetailPage() {
                 <>
                   <label className="label">مقصد نهایی منتقل شده (اختیاری)</label>
                   <RegionSelect value={resultDestCode} onChange={(code) => setResultDestCode(code)} />
+                  <label className="label">نوع انتقال (اختیاری)</label>
+                  <select className="input" value={resultTransferType} onChange={(e) => setResultTransferType(e.target.value)}>
+                    <option value="">انتخاب کنید</option>
+                    {Object.entries(RESULT_TRANSFER_TYPE_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
                 </>
               ) : null}
             </>
@@ -349,6 +360,7 @@ export default function RequestDetailPage() {
                   result: adminResult,
                   districtCode,
                   destCode: adminResult === "approved" ? resultDestCode : "",
+                  transferType: adminResult === "approved" ? resultTransferType : "",
                 });
               }}
             >

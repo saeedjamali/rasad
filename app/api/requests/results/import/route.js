@@ -6,11 +6,8 @@ import { mapRequestResultRow, sheetToJsonByName, workbookFromBuffer } from "@/li
 import { ROLES, STATUSES } from "@/lib/constants";
 import { validatePersonnelCode } from "@/lib/identity";
 import { districtLogFields, loadRegionMap, resolveRegionFromText } from "@/lib/regions";
-import {
-  applyAdminRequestStatus,
-  notifyIfFinalReview,
-  parseRequestResultStatus,
-} from "@/lib/requestAdminStatus";
+import { applyAdminRequestStatus, notifyIfFinalReview, parseRequestResultStatus, parseTransferType } from "@/lib/requestAdminStatus";
+import { approvedResultLogExtra } from "@/lib/requestDisplay";
 import Request from "@/models/Request";
 
 const MAX_ROWS = 1000;
@@ -47,7 +44,7 @@ export async function POST(req) {
   for (let i = 0; i < rows.length; i++) {
     const rowNo = i + 2;
     const data = mapRequestResultRow(rows[i]);
-    if (!data.personnelCode && !data.statusText && !data.comment && !data.destText) {
+    if (!data.personnelCode && !data.statusText && !data.comment && !data.destText && !data.transferTypeText) {
       skipped += 1;
       continue;
     }
@@ -66,10 +63,19 @@ export async function POST(req) {
       errors.push(`ردیف ${rowNo}: برای تایید یا رد درخواست، ستون توضیحات الزامی است`);
       continue;
     }
+    let transferType = "";
+    if (data.transferTypeText) {
+      const kind = parseTransferType(data.transferTypeText);
+      if (kind.error) {
+        errors.push(`ردیف ${rowNo}: ${kind.error}`);
+        continue;
+      }
+      if (parsed.result === "approved") transferType = kind.value;
+    }
     if (seen.has(idCheck.value)) {
       warnings.push(`ردیف ${rowNo}: کد پرسنلی تکراری است؛ آخرین ردیف برای ${idCheck.value} اعمال شد`);
     }
-    seen.set(idCheck.value, { rowNo, parsed, comment, destText: data.destText });
+    seen.set(idCheck.value, { rowNo, parsed, comment, destText: data.destText, transferType });
   }
 
   const regionMap = await loadRegionMap();
@@ -96,6 +102,7 @@ export async function POST(req) {
         userId: user._id,
         comment: row.comment,
         dest,
+        transferType: row.transferType,
       });
       if (applied.error) {
         errors.push(`ردیف ${row.rowNo}: ${applied.error}`);
@@ -114,13 +121,7 @@ export async function POST(req) {
         extra: {
           result: item.result,
           bulk: true,
-          ...(item.result === "approved" && item.resultDestCode
-            ? {
-                destCode: item.resultDestCode,
-                destName: item.resultDestName,
-                destLabel: [item.resultDestCode, item.resultDestName].filter(Boolean).join(" — "),
-              }
-            : {}),
+          ...approvedResultLogExtra(item),
           ...(item.assignedDistrictCode
             ? districtLogFields({
                 districtCode: item.assignedDistrictCode,
