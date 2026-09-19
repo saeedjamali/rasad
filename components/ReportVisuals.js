@@ -24,15 +24,37 @@ export const STATUS_COLORS = {
   RETURNED_TO_USER: "#ea580c",
 };
 
-export function ReportSection({ title, description, accent, children }) {
+export function ReportSection({ title, description, accent, children, actions }) {
   return (
     <section className={`card overflow-hidden border-s-4 ${accent || "border-s-slate-300"}`}>
       <div className="border-b bg-slate-50 px-5 py-4">
-        <h2 className="font-bold text-lg">{title}</h2>
-        {description ? <p className="text-sm text-slate-500 mt-1">{description}</p> : null}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-lg">{title}</h2>
+            {description ? <p className="text-sm text-slate-500 mt-1">{description}</p> : null}
+          </div>
+          {actions ? <div className="shrink-0">{actions}</div> : null}
+        </div>
       </div>
       <div className="p-5 space-y-5">{children}</div>
     </section>
+  );
+}
+
+export function ChartCapture({ captureRef, children }) {
+  return (
+    <div
+      ref={captureRef}
+      className="rounded-xl bg-white p-3"
+      style={{
+        color: "#1e293b",
+        backgroundColor: "#ffffff",
+        fontFamily: 'var(--font-vazir), Tahoma, "Segoe UI", sans-serif',
+        lineHeight: 1.75,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -81,8 +103,21 @@ export function HBarList({ items, total, maxItems, sharedMax }) {
 }
 
 /** Shows the first districts, then a drawer for the rest. */
-export function CollapsibleHBarList({ items, total, previewCount = 3, expandedExtra }) {
-  const [open, setOpen] = useState(false);
+export function CollapsibleHBarList({
+  items,
+  total,
+  previewCount = 3,
+  expandedExtra,
+  expanded,
+  onExpandedChange,
+}) {
+  const [openInner, setOpenInner] = useState(false);
+  const open = expanded ?? openInner;
+  const setOpen = (next) => {
+    const value = typeof next === "function" ? next(open) : next;
+    onExpandedChange?.(value);
+    if (expanded === undefined) setOpenInner(value);
+  };
   const source = items || [];
   const preview = source.slice(0, previewCount);
   const rest = source.slice(previewCount);
@@ -206,8 +241,15 @@ export function PeriodBarChart({
   height = 180,
   defaultPeriod = "daily",
   headlineKey,
+  period: periodProp,
+  onPeriodChange,
 }) {
-  const [period, setPeriod] = useState(defaultPeriod);
+  const [periodInner, setPeriodInner] = useState(defaultPeriod);
+  const period = periodProp ?? periodInner;
+  const setPeriod = (next) => {
+    onPeriodChange?.(next);
+    if (periodProp === undefined) setPeriodInner(next);
+  };
   const items = period === "monthly" ? monthly : daily;
   const seriesList = series?.length ? series : [{ key: "count", label: "تعداد", color: "#0f3d5f" }];
   const max = Math.max(

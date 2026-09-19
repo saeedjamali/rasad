@@ -3,10 +3,29 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import Pagination, { useClientPaging } from "@/components/Pagination";
-import { CollapsibleHBarList, DonutChart, formatPercent, HBarList, PeriodBarChart, ReportSection, STATUS_COLORS, usedChartSeries } from "@/components/ReportVisuals";
+import {
+  ChartCapture,
+  CollapsibleHBarList,
+  DonutChart,
+  formatPercent,
+  HBarList,
+  PeriodBarChart,
+  ReportSection,
+  STATUS_COLORS,
+  usedChartSeries,
+} from "@/components/ReportVisuals";
 import ReportLookup from "@/components/ReportLookup";
+import { downloadChartPng, downloadChartsPng } from "@/lib/chartImage";
 import { REPORT_STATS_ROLES, RESULT_LABELS, STATUSES, STATUS_USER_LABELS } from "@/lib/constants";
 import { toFaDigits } from "@/lib/dates";
+
+function ChartImageButton({ onClick, busy, children = "دریافت تصویر" }) {
+  return (
+    <button type="button" className="btn-outline text-sm" onClick={onClick} disabled={busy}>
+      {busy ? "در حال تهیه..." : children}
+    </button>
+  );
+}
 
 function ReportTable({ columns, rows, rowKey, cells, empty = "موردی یافت نشد" }) {
   const paging = useClientPaging(rows || []);
@@ -124,6 +143,10 @@ export default function ReportsPage() {
   const [canLookup, setCanLookup] = useState(false);
   const [canStats, setCanStats] = useState(false);
   const [ready, setReady] = useState(false);
+  const [exportBusy, setExportBusy] = useState("");
+  const [exportError, setExportError] = useState("");
+  const [inquiryExpanded, setInquiryExpanded] = useState(false);
+  const [trendPeriod, setTrendPeriod] = useState("daily");
 
   useEffect(() => {
     Promise.all([api("/api/auth/me"), api("/api/settings")])
@@ -172,6 +195,7 @@ export default function ReportsPage() {
     count: s.count,
     color: "#4f46e5",
   }));
+  const busy = Boolean(exportBusy);
   const statusChartSeries = usedChartSeries(
     [
       ...Object.values(STATUSES)
@@ -188,12 +212,110 @@ export default function ReportsPage() {
     data?.timeSeries?.monthly
   );
 
+  function chartSpecs() {
+    return {
+      trendDaily: {
+        type: "stacked",
+        filename: "gozaresh-ravand-rozane.png",
+        title: "روند ثبت درخواست‌ها — روزانه",
+        items: data?.timeSeries?.daily,
+        series: statusChartSeries,
+      },
+      trendMonthly: {
+        type: "stacked",
+        filename: "gozaresh-ravand-mahane.png",
+        title: "روند ثبت درخواست‌ها — ماهانه",
+        items: data?.timeSeries?.monthly,
+        series: statusChartSeries,
+      },
+      workflow: {
+        type: "hbars",
+        filename: "gozaresh-gardesh-kar.png",
+        title: "گردش کار / وضعیت",
+        items: byStatusItems,
+        total,
+      },
+      inquiry: {
+        type: "hbars",
+        filename: "gozaresh-estelam-mantaghe.png",
+        title: "استعلام از منطقه",
+        subtitle: `جمع در انتظار استعلام: ${toFaDigits(inquiryTotal)}${
+          total ? ` (${formatPercent(inquiryTotal, total)} از کل)` : ""
+        }`,
+        items: inquiryItems,
+        total: inquiryTotal,
+      },
+      result: {
+        type: "donut",
+        filename: "gozaresh-natije-nahayi.png",
+        title: "نتیجه نهایی (تایید / رد)",
+        slices: resultSlices,
+        total: closed,
+      },
+      category: {
+        type: "hbars",
+        filename: "gozaresh-dastebandi.png",
+        title: "دسته‌بندی درخواست‌ها",
+        items: categoryItems,
+        total,
+        maxItems: 8,
+      },
+    };
+  }
+
+  async function captureChart(key, spec) {
+    setExportError("");
+    setExportBusy(key);
+    try {
+      await downloadChartPng(spec);
+    } catch (err) {
+      console.error(err);
+      setExportError("تهیه تصویر نمودار انجام نشد. دوباره تلاش کنید.");
+    } finally {
+      setExportBusy("");
+    }
+  }
+
+  async function captureAllCharts() {
+    setExportError("");
+    setExportBusy("all");
+    try {
+      const charts = chartSpecs();
+      await downloadChartsPng([
+        charts.trendDaily,
+        charts.trendMonthly,
+        charts.workflow,
+        charts.inquiry,
+        charts.result,
+        charts.category,
+      ]);
+    } catch (err) {
+      console.error(err);
+      setExportError("تهیه تصویر نمودارها انجام نشد. دوباره تلاش کنید.");
+    } finally {
+      setExportBusy("");
+    }
+  }
+
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">گزارش وضعیت درخواست‌ها</h1>
-        <p className="text-sm text-slate-500 mt-1">نمای کلی گردش کار، استعلام مناطق و نتیجه نهایی</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">گزارش وضعیت درخواست‌ها</h1>
+          <p className="text-sm text-slate-500 mt-1">نمای کلی گردش کار، استعلام مناطق و نتیجه نهایی</p>
+        </div>
+        {canStats && data ? (
+          <div className="flex flex-wrap gap-2">
+            <a className="btn-outline" href="/api/reports/export">
+              دریافت اکسل
+            </a>
+            <ChartImageButton busy={busy} onClick={captureAllCharts}>
+              دریافت تصاویر نمودارها
+            </ChartImageButton>
+          </div>
+        ) : null}
       </div>
+      {exportError ? <p className="text-sm text-red-600">{exportError}</p> : null}
 
       {canLookup ? <ReportLookup /> : null}
 
@@ -230,20 +352,40 @@ export default function ReportsPage() {
         title="روند ثبت درخواست‌ها"
         description="نمودار میله‌ای روزانه (۳۰ روز) و ماهانه (۱۲ ماه شمسی) بر اساس تاریخ ثبت؛ رنگ هر بخش وضعیت فعلی پرونده است"
         accent="border-s-sky-600"
+        actions={
+          <ChartImageButton
+            busy={busy}
+            onClick={() =>
+              captureChart("trend", trendPeriod === "monthly" ? chartSpecs().trendMonthly : chartSpecs().trendDaily)
+            }
+          />
+        }
       >
-        <PeriodBarChart
-          daily={data.timeSeries?.daily}
-          monthly={data.timeSeries?.monthly}
-          series={statusChartSeries}
-        />
+        <ChartCapture>
+          <PeriodBarChart
+            daily={data.timeSeries?.daily}
+            monthly={data.timeSeries?.monthly}
+            series={statusChartSeries}
+            period={trendPeriod}
+            onPeriodChange={setTrendPeriod}
+          />
+        </ChartCapture>
       </ReportSection>
 
       <ReportSection
         title="گردش کار / وضعیت"
         description="توزیع درخواست‌ها در هر مرحله از فرایند رسیدگی"
         accent="border-s-[#0f3d5f]"
+        actions={
+          <ChartImageButton
+            busy={busy}
+            onClick={() => captureChart("workflow", chartSpecs().workflow)}
+          />
+        }
       >
-        <HBarList items={byStatusItems} total={total} />
+        <ChartCapture>
+          <HBarList items={byStatusItems} total={total} />
+        </ChartCapture>
         <ReportTable
           columns={["وضعیت", "تعداد", "درصد"]}
           rows={data.byStatus}
@@ -256,14 +398,27 @@ export default function ReportsPage() {
         title="استعلام از منطقه"
         description="پرونده‌هایی که همین حالا در انتظار پاسخ کارشناس انتقالات منطقه هستند؛ به تفکیک منطقه استعلام‌شده"
         accent="border-s-indigo-600"
+        actions={
+          <ChartImageButton
+            busy={busy}
+            onClick={() => captureChart("inquiry", chartSpecs().inquiry)}
+          />
+        }
       >
-        <p className="text-sm text-slate-600">
-          جمع در انتظار استعلام: <b>{toFaDigits(inquiryTotal)}</b>
-          {total ? <span className="text-slate-500"> ({formatPercent(inquiryTotal, total)} از کل)</span> : null}
-        </p>
-        {inquiryItems.length ? (
-          <CollapsibleHBarList items={inquiryItems} total={inquiryTotal} />
-        ) : null}
+        <ChartCapture>
+          <p className="text-sm text-slate-600">
+            جمع در انتظار استعلام: <b>{toFaDigits(inquiryTotal)}</b>
+            {total ? <span className="text-slate-500"> ({formatPercent(inquiryTotal, total)} از کل)</span> : null}
+          </p>
+          {inquiryItems.length ? (
+            <CollapsibleHBarList
+              items={inquiryItems}
+              total={inquiryTotal}
+              expanded={inquiryExpanded}
+              onExpandedChange={setInquiryExpanded}
+            />
+          ) : null}
+        </ChartCapture>
         <ReportTable
           columns={["منطقه", "تعداد پرونده", "درصد از استعلام‌ها"]}
           rows={data.byInquiryDistrict}
@@ -277,12 +432,20 @@ export default function ReportsPage() {
         title="نتیجه نهایی (تایید / رد)"
         description="فقط درخواست‌هایی که به مرحله بررسی نهایی رسیده‌اند"
         accent="border-s-emerald-600"
+        actions={
+          <ChartImageButton
+            busy={busy}
+            onClick={() => captureChart("result", chartSpecs().result)}
+          />
+        }
       >
-        {resultSlices.length ? (
-          <DonutChart slices={resultSlices} total={closed} />
-        ) : (
-          <p className="text-sm text-slate-500">هنوز پرونده‌ای به بررسی نهایی نرسیده است.</p>
-        )}
+        <ChartCapture>
+          {resultSlices.length ? (
+            <DonutChart slices={resultSlices} total={closed} />
+          ) : (
+            <p className="text-sm text-slate-500">هنوز پرونده‌ای به بررسی نهایی نرسیده است.</p>
+          )}
+        </ChartCapture>
         <ReportTable
           columns={["نتیجه", "تعداد", "درصد"]}
           rows={data.byResult}
@@ -299,8 +462,16 @@ export default function ReportsPage() {
         title="دسته‌بندی درخواست‌ها"
         description="تعداد درخواست‌هایی که هر دسته را انتخاب کرده‌اند، به‌همراه تفکیک تایید، رد و در حال رسیدگی. اگر درخواستی چند دسته داشته باشد، در گزارش هر دسته جداگانه شمرده می‌شود؛ بنابراین جمع تعداد می‌تواند از کل درخواست‌ها بیشتر باشد."
         accent="border-s-[#c9a227]"
+        actions={
+          <ChartImageButton
+            busy={busy}
+            onClick={() => captureChart("category", chartSpecs().category)}
+          />
+        }
       >
-        <HBarList items={categoryItems} total={total} maxItems={8} />
+        <ChartCapture>
+          <HBarList items={categoryItems} total={total} maxItems={8} />
+        </ChartCapture>
         <ReportTable
           columns={["دسته", "تعداد", "تایید درخواست", "رد درخواست", "در حال رسیدگی", "درصد از کل درخواست‌ها"]}
           rows={data.byCategory}
