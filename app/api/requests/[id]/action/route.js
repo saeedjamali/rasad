@@ -2,10 +2,11 @@ import { connectDB } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fail, json, readJson, clientIp } from "@/lib/http";
 import { addAudit, addRequestLog } from "@/lib/logging";
-import { ROLES, STATUSES } from "@/lib/constants";
+import { ROLE_LABELS, ROLES, STATUSES } from "@/lib/constants";
 import { applyAdminRequestStatus, notifyIfFinalReview, parseTransferType } from "@/lib/requestAdminStatus";
 import { approvedResultLogExtra } from "@/lib/requestDisplay";
 import { districtLogFields } from "@/lib/regions";
+import { canEditRequestStatus, getSettings, shouldSmsAfterStatusEdit } from "@/lib/settings";
 import Request from "@/models/Request";
 import Region from "@/models/Region";
 import { applyResolvedCategories, requestCategoryIdsOf, resolveRequestCategories } from "@/lib/requestCategories";
@@ -27,6 +28,69 @@ export async function POST(req, { params }) {
   const from = item.status;
   const comment = body.comment || "";
   const attachments = body.attachments || [];
+
+  if (action === "admin_set_status") {
+    const settings = await getSettings();
+    if (!canEditRequestStatus(role, settings)) return fail("دسترسی مجاز نیست", 403);
+    const next = body.status;
+    if (!Object.values(STATUSES).includes(next)) return fail("وضعیت نامعتبر است");
+    if (next === STATUSES.INQUIRY_DISTRICT) {
+      const code = body.districtCode || item.assignedDistrictCode;
+      if (!code) return fail("منطقه را انتخاب کنید");
+      const region = await Region.findOne({ districtCode: code });
+      if (!region) return fail("منطقه یافت نشد");
+      item.assignedDistrictCode = region.districtCode;
+      item.assignedDistrictName = region.districtName;
+    }
+    let dest = null;
+    let transferType = "";
+    if (next === STATUSES.REVIEW_RESULT && body.result === "approved") {
+      if (body.destCode) {
+        const destRegion = await Region.findOne({ districtCode: body.destCode });
+        if (!destRegion) return fail("منطقه مقصد نهایی نامعتبر است");
+        dest = destRegion;
+      }
+      const kind = parseTransferType(body.transferType);
+      if (kind.error) return fail(kind.error);
+      transferType = kind.value;
+    }
+    const applied = applyAdminRequestStatus(item, {
+      next,
+      result: body.result,
+      userId: user._id,
+      comment,
+      dest,
+      transferType,
+    });
+    if (applied.error) return fail(applied.error);
+    await item.save();
+    await addRequestLog({
+      request: item,
+      action: "admin_set_status",
+      fromStatus: from,
+      toStatus: item.status,
+      user,
+      role,
+      comment: comment || `تغییر وضعیت توسط ${ROLE_LABELS[role] || role}`,
+      attachments,
+      visibleToUser: true,
+      extra: {
+        result: item.result,
+        ...approvedResultLogExtra(item),
+        ...(item.assignedDistrictCode
+          ? districtLogFields({
+              districtCode: item.assignedDistrictCode,
+              districtName: item.assignedDistrictName,
+            })
+          : {}),
+      },
+    });
+    await addAudit(session, "request_admin_set_status", "Request", item._id, { from, to: next, role }, clientIp(req));
+    if (shouldSmsAfterStatusEdit(role, settings)) {
+      await notifyIfFinalReview(item, from, { evenIfAlreadyFinal: true });
+    }
+    return json({ item });
+  }
 
   if (role === ROLES.personnel) {
     if (action !== "user_reply") return fail("عملیات نامعتبر");
@@ -271,66 +335,6 @@ export async function POST(req, { params }) {
       visibleToUser: true,
       extra: { opinion: body.opinion },
     });
-    return json({ item });
-  }
-
-  if (role === ROLES.admin) {
-    if (action !== "admin_set_status") return fail("عملیات نامعتبر");
-    const next = body.status;
-    if (!Object.values(STATUSES).includes(next)) return fail("وضعیت نامعتبر است");
-    if (next === STATUSES.INQUIRY_DISTRICT) {
-      const code = body.districtCode || item.assignedDistrictCode;
-      if (!code) return fail("منطقه را انتخاب کنید");
-      const region = await Region.findOne({ districtCode: code });
-      if (!region) return fail("منطقه یافت نشد");
-      item.assignedDistrictCode = region.districtCode;
-      item.assignedDistrictName = region.districtName;
-    }
-    let dest = null;
-    let transferType = "";
-    if (next === STATUSES.REVIEW_RESULT && body.result === "approved") {
-      if (body.destCode) {
-        const destRegion = await Region.findOne({ districtCode: body.destCode });
-        if (!destRegion) return fail("منطقه مقصد نهایی نامعتبر است");
-        dest = destRegion;
-      }
-      const kind = parseTransferType(body.transferType);
-      if (kind.error) return fail(kind.error);
-      transferType = kind.value;
-    }
-    const applied = applyAdminRequestStatus(item, {
-      next,
-      result: body.result,
-      userId: user._id,
-      comment,
-      dest,
-      transferType,
-    });
-    if (applied.error) return fail(applied.error);
-    await item.save();
-    await addRequestLog({
-      request: item,
-      action: "admin_set_status",
-      fromStatus: from,
-      toStatus: item.status,
-      user,
-      role,
-      comment: comment || "تغییر وضعیت توسط مدیر سیستم",
-      attachments,
-      visibleToUser: true,
-      extra: {
-        result: item.result,
-        ...approvedResultLogExtra(item),
-        ...(item.assignedDistrictCode
-          ? districtLogFields({
-              districtCode: item.assignedDistrictCode,
-              districtName: item.assignedDistrictName,
-            })
-          : {}),
-      },
-    });
-    await addAudit(session, "request_admin_set_status", "Request", item._id, { from, to: next }, clientIp(req));
-    await notifyIfFinalReview(item, from);
     return json({ item });
   }
 

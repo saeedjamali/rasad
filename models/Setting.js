@@ -13,6 +13,8 @@ const schema = new Schema(
     maxMainCategories: { type: Number, default: 0 },
     allowRequestExcelExport: { type: Schema.Types.Mixed, default: undefined },
     allowReportLookup: { type: Schema.Types.Mixed, default: undefined },
+    allowRequestStatusEdit: { type: Schema.Types.Mixed, default: undefined },
+    notifyRequestStatusSms: { type: Schema.Types.Mixed, default: undefined },
     services: { type: Array, default: undefined },
   },
   { timestamps: true }

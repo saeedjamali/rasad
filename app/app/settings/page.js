@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import Feedback from "@/components/Feedback";
-import { REQUEST_EXCEL_ROLES, ROLE_LABELS, SYSTEM_ACCESS_ROLES } from "@/lib/constants";
+import { REQUEST_EXCEL_ROLES, REQUEST_STATUS_EDIT_ROLES, ROLE_LABELS, SYSTEM_ACCESS_ROLES } from "@/lib/constants";
 
 export default function SettingsPage() {
   const [allowNewRequestAfterFinal, setAllowNewRequestAfterFinal] = useState(false);
@@ -19,6 +19,12 @@ export default function SettingsPage() {
   );
   const [allowReportLookup, setAllowReportLookup] = useState(() =>
     Object.fromEntries(REQUEST_EXCEL_ROLES.map((role) => [role, false]))
+  );
+  const [allowRequestStatusEdit, setAllowRequestStatusEdit] = useState(() =>
+    Object.fromEntries(REQUEST_STATUS_EDIT_ROLES.map((role) => [role, role === "admin" || role === "hr_manager"]))
+  );
+  const [notifyRequestStatusSms, setNotifyRequestStatusSms] = useState(() =>
+    Object.fromEntries(REQUEST_STATUS_EDIT_ROLES.map((role) => [role, role === "admin" || role === "hr_manager"]))
   );
   const [services, setServices] = useState([]);
   const [msg, setMsg] = useState("");
@@ -47,6 +53,16 @@ export default function SettingsPage() {
         REQUEST_EXCEL_ROLES.map((role) => [role, Boolean(d.settings?.allowReportLookup?.[role])])
       )
     );
+    setAllowRequestStatusEdit(
+      Object.fromEntries(
+        REQUEST_STATUS_EDIT_ROLES.map((role) => [role, Boolean(d.settings?.allowRequestStatusEdit?.[role])])
+      )
+    );
+    setNotifyRequestStatusSms(
+      Object.fromEntries(
+        REQUEST_STATUS_EDIT_ROLES.map((role) => [role, Boolean(d.settings?.notifyRequestStatusSms?.[role])])
+      )
+    );
     setServices(Array.isArray(d.settings?.services) ? d.settings.services : []);
   }
 
@@ -73,6 +89,8 @@ export default function SettingsPage() {
           allowRequestSubmit,
           allowRequestExcelExport,
           allowReportLookup,
+          allowRequestStatusEdit,
+          notifyRequestStatusSms,
           services,
         },
       });
@@ -210,6 +228,58 @@ export default function SettingsPage() {
                 <span>{ROLE_LABELS[role]}</span>
               </label>
             ))}
+          </div>
+        </div>
+        <div className="border-t pt-4 space-y-3">
+          <div>
+            <h2 className="font-bold text-sm">ویرایش وضعیت درخواست</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              برای هر نقش مشخص کنید که در صفحه جزئیات درخواست بتواند وضعیت را مثل مدیر سیستم عوض کند، و بعد از ذخیره اگر وضعیت «بررسی نهایی» باشد پیامک بررسی نهایی برای پرسنل برود یا نه.
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600">
+                  <th className="text-right font-medium px-3 py-2">نقش</th>
+                  <th className="text-right font-medium px-3 py-2">ویرایش وضعیت</th>
+                  <th className="text-right font-medium px-3 py-2">پیامک به پرسنل بعد از ذخیره بررسی نهایی</th>
+                </tr>
+              </thead>
+              <tbody>
+                {REQUEST_STATUS_EDIT_ROLES.map((role) => (
+                  <tr key={role} className="border-t border-slate-200">
+                    <td className="px-3 py-2">{ROLE_LABELS[role]}</td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(allowRequestStatusEdit[role])}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          setAllowRequestStatusEdit((current) => ({ ...current, [role]: on }));
+                          if (!on) {
+                            setNotifyRequestStatusSms((current) => ({ ...current, [role]: false }));
+                          }
+                        }}
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(notifyRequestStatusSms[role])}
+                        disabled={!allowRequestStatusEdit[role]}
+                        onChange={(e) =>
+                          setNotifyRequestStatusSms((current) => ({
+                            ...current,
+                            [role]: e.target.checked,
+                          }))
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
         <div className="border-t pt-4 space-y-3">

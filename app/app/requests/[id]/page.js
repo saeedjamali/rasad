@@ -11,6 +11,7 @@ import RegionSelect, { applicantRegionValue } from "@/components/RegionSelect";
 import { APPLICANT_FIELDS, PERSONNEL_VISIBLE_FIELDS, RESULT_LABELS, RESULT_TRANSFER_TYPE_LABELS, ROLES, STATUSES, STATUS_LABELS, applicantFullName } from "@/lib/constants";
 import { CategoryBadges } from "@/components/CategoryBadges";
 import FinalResultNote from "@/components/FinalResultNote";
+import { requestResultNote } from "@/lib/requestDisplay";
 import Feedback, { ActionRow } from "@/components/Feedback";
 
 const labels = Object.fromEntries(APPLICANT_FIELDS);
@@ -46,17 +47,24 @@ export default function RequestDetailPage() {
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("error");
   const [busy, setBusy] = useState(false);
+  const [canEditStatus, setCanEditStatus] = useState(false);
   const commentRef = useRef(null);
 
   async function load() {
-    const [u, d] = await Promise.all([api("/api/auth/me"), api(`/api/requests/${id}`)]);
+    const [u, d, s] = await Promise.all([
+      api("/api/auth/me"),
+      api(`/api/requests/${id}`),
+      api("/api/settings").catch(() => ({ settings: {} })),
+    ]);
     setMe(u.user);
     setData(d);
+    setCanEditStatus(Boolean(s.settings?.allowRequestStatusEdit?.[u.user?.activeRole]));
     setAdminStatus(d.item?.status || "");
     setAdminResult(d.item?.result === "rejected" || d.item?.result === "approved" ? d.item.result : "");
     setResultDestCode(d.item?.result === "approved" ? d.item?.resultDestCode || "" : "");
     setResultTransferType(d.item?.result === "approved" ? d.item?.resultTransferType || "" : "");
     setDistrictCode(d.item?.assignedDistrictCode || "");
+    setComment(requestResultNote(d.item, d.logs));
     if (u.user?.activeRole === ROLES.province_transfer && d.item?.status === STATUSES.WAITING_PROVINCE_REVIEW) {
       await api(`/api/requests/${id}/enter`, { method: "POST" });
       setData(await api(`/api/requests/${id}`));
@@ -294,7 +302,7 @@ export default function RequestDetailPage() {
         </div>
       )}
 
-      {role === ROLES.admin && (
+      {canEditStatus && (
         <div className="card p-4 space-y-3">
           <h2 className="font-bold">ویرایش وضعیت درخواست</h2>
           <label className="label">وضعیت</label>
@@ -336,9 +344,16 @@ export default function RequestDetailPage() {
               <RegionSelect value={districtCode} onChange={(code) => setDistrictCode(code)} />
             </>
           ) : null}
+          <label className="label">
+            {adminStatus === STATUSES.REVIEW_RESULT ? "توضیحات بررسی نهایی" : "توضیحات تغییر وضعیت"}
+          </label>
           <textarea
             className="input min-h-20"
-            placeholder="توضیحات تغییر وضعیت (اختیاری)"
+            placeholder={
+              adminStatus === STATUSES.REVIEW_RESULT
+                ? "توضیحات بررسی نهایی (از اکسل بارگذاری‌شده قابل ویرایش است)"
+                : "توضیحات تغییر وضعیت (اختیاری)"
+            }
             value={comment}
             onChange={(e) => setComment(e.target.value)}
           />
@@ -370,17 +385,23 @@ export default function RequestDetailPage() {
         </div>
       )}
 
-      {["province_transfer", "admin", "province_planning", "district_transfer"].includes(role) && (
+      {(canEditStatus ||
+        ["province_transfer", "admin", "hr_manager", "province_planning", "district_transfer"].includes(role)) && (
         <div>
           <h2 className="font-bold mb-2">گردش فرآیند (کاربر پاسخگو، توضیحات، تاریخ و ساعت)</h2>
           <Timeline
             logs={logs}
-            showExactDecision={role === ROLES.province_transfer || role === ROLES.admin}
+            showExactDecision={
+              canEditStatus ||
+              role === ROLES.province_transfer ||
+              role === ROLES.admin ||
+              role === ROLES.hr_manager
+            }
             assignedRegionLabel={item.assignedRegionLabel || item.assignedDistrictName || ""}
           />
         </div>
       )}
-      {["hr_manager", "director_general"].includes(role) && (
+      {role === ROLES.director_general && !canEditStatus && (
         <div>
           <h2 className="font-bold mb-2">گردش کار</h2>
           <Timeline logs={logs.filter((l) => l.visibleToUser)} />
