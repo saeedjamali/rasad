@@ -460,7 +460,7 @@ export default function ReportsPage() {
 
       <ReportSection
         title="دسته‌بندی درخواست‌ها"
-        description="تعداد درخواست‌هایی که هر دسته را انتخاب کرده‌اند، به‌همراه تفکیک تایید، رد و در حال رسیدگی. اگر درخواستی چند دسته داشته باشد، در گزارش هر دسته جداگانه شمرده می‌شود؛ بنابراین جمع تعداد می‌تواند از کل درخواست‌ها بیشتر باشد."
+        description="آمار بر اساس گروه دسته است؛ دسته‌هایی که گروه یکسان دارند با هم جمع می‌شوند. اگر درخواستی چند دسته از یک گروه را انتخاب کرده باشد، در آن گروه فقط یک‌بار شمرده می‌شود. دسته‌بدون گروه با همان عنوان جداگانه می‌آید."
         accent="border-s-[#c9a227]"
         actions={
           <ChartImageButton
@@ -473,11 +473,16 @@ export default function ReportsPage() {
           <HBarList items={categoryItems} total={total} maxItems={8} />
         </ChartCapture>
         <ReportTable
-          columns={["دسته", "تعداد", "تایید درخواست", "رد درخواست", "در حال رسیدگی", "درصد از کل درخواست‌ها"]}
+          columns={["گروه / دسته", "تعداد", "تایید درخواست", "رد درخواست", "در حال رسیدگی", "درصد از کل درخواست‌ها"]}
           rows={data.byCategory}
           rowKey={(s) => s._id || "empty"}
           cells={(s) => [
-            s._id || "—",
+            <div key="label">
+              <div>{s._id || "—"}</div>
+              {Array.isArray(s.titles) && (s.titles.length > 1 || (s.titles[0] && s.titles[0] !== s._id)) ? (
+                <div className="text-xs text-slate-500 mt-0.5">{s.titles.join("، ")}</div>
+              ) : null}
+            </div>,
             toFaDigits(s.count),
             `${toFaDigits(s.approved || 0)} (${formatPercent(s.approved || 0, s.count)})`,
             `${toFaDigits(s.rejected || 0)} (${formatPercent(s.rejected || 0, s.count)})`,

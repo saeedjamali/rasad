@@ -56,6 +56,7 @@ export async function POST(req) {
   if (!Number.isFinite(order) || order <= 0) order = await nextCategoryOrder(parentId);
   const item = await Category.create({
     title: body.title,
+    groupTitle: String(body.groupTitle || "").trim(),
     description: body.description || "",
     transferType: body.transferType || "",
     showDistricts: !!body.showDistricts,

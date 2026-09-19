@@ -10,6 +10,7 @@ import { toFaDigits } from "@/lib/dates";
 
 const empty = {
   title: "",
+  groupTitle: "",
   description: "",
   transferType: "نقل و انتقال",
   showDistricts: false,
@@ -25,6 +26,7 @@ function formFromCategory(c, parentId = "") {
     ...empty,
     ...c,
     parentId,
+    groupTitle: c.groupTitle || "",
     isActive: c.isActive !== false,
     isVisible: c.isVisible !== false,
   };
@@ -107,6 +109,9 @@ export default function CategoriesPage() {
 
   const parents = list.filter((c) => !c.parentId);
   const parentIds = allParents.map((c) => c._id);
+  const groupOptions = [
+    ...new Set(allList.map((c) => String(c.groupTitle || "").trim()).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b, "fa"));
 
   async function save(e) {
     e.preventDefault();
@@ -238,6 +243,24 @@ export default function CategoriesPage() {
             <option key={p._id} value={p._id}>{p.title}</option>
           ))}
         </select>
+        <label className="block md:col-span-2">
+          <div className="label">گروه گزارش</div>
+          <input
+            className="input"
+            list="category-report-groups"
+            placeholder="مثلاً ثبت‌نام قبلی"
+            value={form.groupTitle}
+            onChange={(e) => setForm({ ...form, groupTitle: e.target.value })}
+          />
+          <datalist id="category-report-groups">
+            {groupOptions.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
+          <p className="text-xs text-slate-500 mt-1">
+            دسته‌هایی که گروه یکسان دارند در گزارش «دسته‌بندی درخواست‌ها» با هم جمع می‌شوند. اگر خالی باشد، همان عنوان دسته در گزارش می‌آید.
+          </p>
+        </label>
         <textarea className="input md:col-span-2" placeholder="توضیح / راهنما" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         <select className="input" value={form.selectionType} onChange={(e) => setForm({ ...form, selectionType: e.target.value })}>
           <option value="none">بدون زیر‌انتخاب</option>
@@ -280,6 +303,9 @@ export default function CategoriesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">ترتیب {p.order || gi + 1}</span>
                   <b>{p.title}</b>
+                  {p.groupTitle ? (
+                    <span className="rounded-full bg-amber-50 text-amber-800 text-xs px-2 py-0.5">گروه: {p.groupTitle}</span>
+                  ) : null}
                   {p.showDistricts ? <span className="text-xs text-amber-700">نمایش مناطق</span> : null}
                   <FlagButton
                     on={p.isActive !== false}
@@ -335,7 +361,12 @@ export default function CategoriesPage() {
               {kids.map((c, ci) => (
                 <li key={c._id} className={`flex justify-between gap-3 items-center rounded-lg px-2 py-1 hover:bg-slate-50 ${c.isActive === false || c.isVisible === false ? "opacity-80" : ""}`}>
                   <span className="flex flex-wrap items-center gap-2">
-                    <span>{c.title}</span>
+                    <span>
+                      {c.title}
+                      {c.groupTitle ? (
+                        <span className="ms-2 rounded-full bg-amber-50 text-amber-800 text-xs px-2 py-0.5">گروه: {c.groupTitle}</span>
+                      ) : null}
+                    </span>
                     <FlagButton
                       on={c.isActive !== false}
                       onLabel="فعال"

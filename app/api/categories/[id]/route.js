@@ -6,6 +6,7 @@ import Category from "@/models/Category";
 
 const CATEGORY_FIELDS = [
   "title",
+  "groupTitle",
   "description",
   "transferType",
   "showDistricts",
@@ -27,6 +28,7 @@ export async function PUT(req, { params }) {
     if (body[key] !== undefined) patch[key] = body[key];
   }
   if (patch.parentId === "") patch.parentId = null;
+  if (patch.groupTitle != null) patch.groupTitle = String(patch.groupTitle).trim();
   if (!Object.keys(patch).length) return fail("داده‌ای برای به‌روزرسانی ارسال نشده");
   const item = await Category.findByIdAndUpdate(id, patch, { new: true });
   if (!item) return fail("یافت نشد", 404);

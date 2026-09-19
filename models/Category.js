@@ -3,6 +3,7 @@ import mongoose, { Schema } from "mongoose";
 const schema = new Schema(
   {
     title: { type: String, required: true, trim: true },
+    groupTitle: { type: String, default: "", trim: true },
     description: { type: String, default: "" },
     transferType: { type: String, default: "" },
     showDistricts: { type: Boolean, default: false },
