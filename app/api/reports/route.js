@@ -80,6 +80,42 @@ function pivotCategoryFinal(rows) {
   };
 }
 
+function requestOutcomeExpr() {
+  return {
+    $cond: [
+      { $and: [{ $eq: ["$status", STATUSES.REVIEW_RESULT] }, { $eq: ["$result", "approved"] }] },
+      "approved",
+      {
+        $cond: [
+          { $and: [{ $eq: ["$status", STATUSES.REVIEW_RESULT] }, { $eq: ["$result", "rejected"] }] },
+          "rejected",
+          "inProgress",
+        ],
+      },
+    ],
+  };
+}
+
+function pivotCategoryOutcome(rows) {
+  const byCat = new Map();
+  for (const r of rows || []) {
+    const title = String(r._id?.title || "").trim() || "بدون دسته";
+    const outcome = r._id?.outcome || "inProgress";
+    if (!byCat.has(title)) {
+      byCat.set(title, { _id: title, count: 0, approved: 0, rejected: 0, inProgress: 0 });
+    }
+    const row = byCat.get(title);
+    const n = r.count || 0;
+    row.count += n;
+    if (outcome === "approved") row.approved += n;
+    else if (outcome === "rejected") row.rejected += n;
+    else row.inProgress += n;
+  }
+  return [...byCat.values()].sort(
+    (a, b) => b.count - a.count || String(a._id || "").localeCompare(String(b._id || ""), "fa")
+  );
+}
+
 function requestChartKeyExpr() {
   return {
     $cond: [
@@ -113,9 +149,9 @@ export async function GET() {
       { $group: { _id: "$result", count: { $sum: 1 } } },
     ]),
     Request.aggregate([
-      { $project: { titles: requestCategoryTitlesExpr() } },
+      { $project: { titles: requestCategoryTitlesExpr(), outcome: requestOutcomeExpr() } },
       { $unwind: "$titles" },
-      { $group: { _id: "$titles", count: { $sum: 1 } } },
+      { $group: { _id: { title: "$titles", outcome: "$outcome" }, count: { $sum: 1 } } },
     ]),
     Applicant.aggregate([
       {
@@ -163,7 +199,7 @@ export async function GET() {
     };
   });
   const inquiryTotal = byInquiryDistrict.reduce((n, r) => n + r.count, 0);
-  const sortedCategory = [...byCategory].sort((a, b) => b.count - a.count || String(a._id || "").localeCompare(String(b._id || ""), "fa"));
+  const sortedCategory = pivotCategoryOutcome(byCategory);
 
   return json({
     total: await Request.countDocuments(),
