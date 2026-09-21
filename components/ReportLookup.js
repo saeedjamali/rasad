@@ -145,7 +145,7 @@ export default function ReportLookup() {
               <CategoryBadges item={item} showSubs />
               {item.proposedRegionLabel || item.proposedDistrictCode ? (
                 <p className="text-sm">
-                  مقصد پیشنهادی: {item.proposedRegionLabel || item.proposedDistrictName || item.proposedDistrictCode}
+                  مقصد اولویت 1: {item.proposedRegionLabel || item.proposedDistrictName || item.proposedDistrictCode}
                 </p>
               ) : null}
               {item.assignedRegionLabel || item.assignedDistrictCode ? (

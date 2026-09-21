@@ -136,7 +136,7 @@ export default function RequestDetailPage() {
           <p>موبایل: {item.mobile}</p>
           <CategoryBadges item={item} showSubs />
           {item.proposedRegionLabel || item.proposedDistrictCode ? (
-            <p>مقصد پیشنهادی: {item.proposedRegionLabel || item.proposedDistrictName || item.proposedDistrictCode}</p>
+            <p>مقصد اولویت  1: {item.proposedRegionLabel || item.proposedDistrictName || item.proposedDistrictCode}</p>
           ) : null}
           {item.assignedRegionLabel || item.assignedDistrictCode ? (
             <p>منطقه ارجاع‌شده: {item.assignedRegionLabel || item.assignedDistrictName || item.assignedDistrictCode}</p>

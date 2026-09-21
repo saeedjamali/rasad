@@ -223,7 +223,7 @@ export default function PersonnelRequestPage() {
           <CategoryBadges item={rq} showSubs />
           <FinalResultNote item={rq} logs={logs} />
           {rq.proposedRegionLabel || rq.proposedDistrictName ? (
-            <p className="text-sm">مقصد پیشنهادی: {rq.proposedRegionLabel || rq.proposedDistrictName}</p>
+            <p className="text-sm">مقصد اولویت 1: {rq.proposedRegionLabel || rq.proposedDistrictName}</p>
           ) : null}
         </div>
       )}
@@ -340,7 +340,7 @@ export default function PersonnelRequestPage() {
 
           {needsDistrict && (
             <div>
-              <label className="label">منطقه مقصد پیشنهادی</label>
+              <label className="label">منطقه مقصد اولویت  1 </label>
               <RegionSelect
                 value={form.proposedDistrictCode}
                 required
