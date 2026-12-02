@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { fail, json, readJson, clientIp } from "@/lib/http";
 import { addAudit } from "@/lib/logging";
 import OrgUnit from "@/models/OrgUnit";
-import { normalizeOrgUnit, orgUnitScope } from "@/lib/orgUnits";
+import { ROLES } from "@/lib/constants";
+import { applyDistrictItClass, normalizeOrgUnit, orgUnitScope } from "@/lib/orgUnits";
 
 async function loadScoped(user, role, id) {
   const scope = await orgUnitScope(user, role);
@@ -20,7 +21,8 @@ export async function PUT(req, { params }) {
   const { id } = await params;
   const loaded = await loadScoped(user, role, id);
   if (loaded.error) return loaded.error;
-  const parsed = normalizeOrgUnit(await readJson(req));
+  const body = await readJson(req);
+  const parsed = role === ROLES.district_it ? applyDistrictItClass(loaded.item, body) : normalizeOrgUnit(body);
   if (parsed.error) return fail(parsed.error);
   if (loaded.scope.districtCode && parsed.value.districtCode !== loaded.scope.districtCode) {
     return fail("فقط واحدهای سازمانی منطقه خودتان قابل ویرایش است");
@@ -36,6 +38,7 @@ export async function DELETE(_req, { params }) {
   if (error) return error;
   await connectDB();
   const { id } = await params;
+  if (role === ROLES.district_it) return fail("حذف کلاس برای کارشناس فناوری منطقه مجاز نیست", 403);
   const loaded = await loadScoped(user, role, id);
   if (loaded.error) return loaded.error;
   await loaded.item.deleteOne();

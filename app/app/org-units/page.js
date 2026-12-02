@@ -77,6 +77,22 @@ function options(list, current) {
   ));
 }
 
+function Field({ label, children }) {
+  return (
+    <label className="block text-sm text-slate-600">
+      <span className="mb-1 block">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function countDigits(value) {
+  const en = String(value ?? "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/\D/g, "");
+  return Number(en) || 0;
+}
+
 export default function OrgUnitsPage() {
   const { list, page, limit, total, pages, apply } = usePagedList();
   const [form, setForm] = useState(empty);
@@ -91,6 +107,7 @@ export default function OrgUnitsPage() {
   const [activeRole, setActiveRole] = useState("");
   const [roleReady, setRoleReady] = useState(false);
   const canBulkImport = roleReady && activeRole !== ROLES.district_it;
+  const classLocked = activeRole === ROLES.district_it;
 
   async function load(nextPage = page, nextLimit = limit, query = q, nextLevel = level) {
     const sp = new URLSearchParams({
@@ -121,7 +138,13 @@ export default function OrgUnitsPage() {
   }, []);
 
   function set(key, value) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      if (key === "girlCount" || key === "boyCount") {
+        next.studentCount = String(countDigits(next.girlCount) + countDigits(next.boyCount));
+      }
+      return next;
+    });
   }
 
   async function save(e) {
@@ -161,60 +184,109 @@ export default function OrgUnitsPage() {
       {formOpen ? (
       <form onSubmit={save} className="card p-4 grid md:grid-cols-3 gap-3">
         <div className="md:col-span-3 font-bold">{editing ? "ویرایش کلاس" : "افزودن کلاس"}</div>
-        <input className="input" placeholder="کد استان" value={form.provinceCode} onChange={(e) => set("provinceCode", e.target.value)} />
-        <input className="input" placeholder="نام استان" value={form.provinceName} onChange={(e) => set("provinceName", e.target.value)} />
-        <input className="input" placeholder="کد منطقه" value={form.districtCode} onChange={(e) => set("districtCode", e.target.value)} />
-        <input className="input" placeholder="نام منطقه" value={form.districtName} onChange={(e) => set("districtName", e.target.value)} />
-        <input className="input" placeholder="کد مدرسه" value={form.schoolCode} onChange={(e) => set("schoolCode", e.target.value)} required />
-        <input className="input" placeholder="نام مدرسه" value={form.schoolName} onChange={(e) => set("schoolName", e.target.value)} />
-        <select className="input" value={form.adminType} onChange={(e) => set("adminType", e.target.value)}>
-          <option value="">نوع اداره</option>
-          {options(ORG_ADMIN_TYPES, form.adminType)}
-        </select>
-        <select className="input" value={form.feature} onChange={(e) => set("feature", e.target.value)}>
-          <option value="">ویژگی مدرسه</option>
-          {options(ORG_FEATURES, form.feature)}
-        </select>
-        <select className="input" value={form.nature} onChange={(e) => set("nature", e.target.value)}>
-          <option value="">ماهیت مدرسه</option>
-          {options(ORG_NATURES, form.nature)}
-        </select>
-        <select className="input" value={form.location} onChange={(e) => set("location", e.target.value)}>
-          <option value="">محل مدرسه</option>
-          {options(ORG_LOCATIONS, form.location)}
-        </select>
-        <select className="input" value={form.gender} onChange={(e) => set("gender", e.target.value)}>
-          <option value="">جنسیت</option>
-          {options(ORG_GENDERS, form.gender)}
-        </select>
-        <select className="input" value={form.yearPeriod} onChange={(e) => set("yearPeriod", e.target.value)}>
-          <option value="">سال/دوره</option>
-          {options(ORG_YEAR_PERIODS, form.yearPeriod)}
-        </select>
-        <input className="input" list="academic-years" placeholder="سال تحصیلی" value={form.academicYear} onChange={(e) => set("academicYear", e.target.value)} />
-        <datalist id="academic-years">
-          {years.map((year) => (
-            <option key={year} value={year} />
-          ))}
-        </datalist>
-        <select className="input" value={form.major} onChange={(e) => set("major", e.target.value)}>
-          <option value="">رشته</option>
-          {options(ORG_MAJORS, form.major)}
-        </select>
-        <input className="input" placeholder="عنوان کلاس" value={form.classTitle} onChange={(e) => set("classTitle", e.target.value)} />
-        <input className="input" placeholder="لیست پایه" value={form.gradeList} onChange={(e) => set("gradeList", e.target.value)} />
-        <input className="input" placeholder="تعداد پایه" value={form.gradeCount} onChange={(e) => set("gradeCount", e.target.value)} />
-        <select className="input" value={form.grade} onChange={(e) => set("grade", e.target.value)}>
-          <option value="">پایه کلاس</option>
-          {options(ORG_GRADES, form.grade)}
-        </select>
-        <select className="input" value={form.level} onChange={(e) => set("level", e.target.value)}>
-          <option value="">دوره</option>
-          {options(ORG_LEVELS, form.level)}
-        </select>
-        <input className="input" placeholder="تعداد دانش‌آموز دختر" value={form.girlCount} onChange={(e) => set("girlCount", e.target.value)} />
-        <input className="input" placeholder="تعداد دانش‌آموز پسر" value={form.boyCount} onChange={(e) => set("boyCount", e.target.value)} />
-        <input className="input" placeholder="جمع کل دانش‌آموزان" value={form.studentCount} onChange={(e) => set("studentCount", e.target.value)} />
+        {classLocked ? (
+          <p className="md:col-span-3 text-sm text-slate-600">
+            فقط عنوان کلاس و تعداد دانش‌آموز دختر و پسر قابل تغییر است. سایر مشخصات از همین واحد سازمانی می‌ماند و جمع دانش‌آموزان از روی تعداد دختر و پسر محاسبه می‌شود.
+          </p>
+        ) : null}
+        <Field label="کد استان">
+          <input className="input" value={form.provinceCode} onChange={(e) => set("provinceCode", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="نام استان">
+          <input className="input" value={form.provinceName} onChange={(e) => set("provinceName", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="کد منطقه">
+          <input className="input" value={form.districtCode} onChange={(e) => set("districtCode", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="نام منطقه">
+          <input className="input" value={form.districtName} onChange={(e) => set("districtName", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="کد مدرسه">
+          <input className="input" value={form.schoolCode} onChange={(e) => set("schoolCode", e.target.value)} required disabled={classLocked} />
+        </Field>
+        <Field label="نام مدرسه">
+          <input className="input" value={form.schoolName} onChange={(e) => set("schoolName", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="نوع اداره">
+          <select className="input" value={form.adminType} onChange={(e) => set("adminType", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_ADMIN_TYPES, form.adminType)}
+          </select>
+        </Field>
+        <Field label="ویژگی مدرسه">
+          <select className="input" value={form.feature} onChange={(e) => set("feature", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_FEATURES, form.feature)}
+          </select>
+        </Field>
+        <Field label="ماهیت مدرسه">
+          <select className="input" value={form.nature} onChange={(e) => set("nature", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_NATURES, form.nature)}
+          </select>
+        </Field>
+        <Field label="محل مدرسه">
+          <select className="input" value={form.location} onChange={(e) => set("location", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_LOCATIONS, form.location)}
+          </select>
+        </Field>
+        <Field label="جنسیت">
+          <select className="input" value={form.gender} onChange={(e) => set("gender", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_GENDERS, form.gender)}
+          </select>
+        </Field>
+        <Field label="سال/دوره">
+          <select className="input" value={form.yearPeriod} onChange={(e) => set("yearPeriod", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_YEAR_PERIODS, form.yearPeriod)}
+          </select>
+        </Field>
+        <Field label="سال تحصیلی">
+          <input className="input" list="academic-years" value={form.academicYear} onChange={(e) => set("academicYear", e.target.value)} disabled={classLocked} />
+          <datalist id="academic-years">
+            {years.map((year) => (
+              <option key={year} value={year} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="رشته">
+          <select className="input" value={form.major} onChange={(e) => set("major", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_MAJORS, form.major)}
+          </select>
+        </Field>
+        <Field label="عنوان کلاس">
+          <input className="input" value={form.classTitle} onChange={(e) => set("classTitle", e.target.value)} required={classLocked} />
+        </Field>
+        <Field label="لیست پایه">
+          <input className="input" value={form.gradeList} onChange={(e) => set("gradeList", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="تعداد پایه">
+          <input className="input" value={form.gradeCount} onChange={(e) => set("gradeCount", e.target.value)} disabled={classLocked} />
+        </Field>
+        <Field label="پایه کلاس">
+          <select className="input" value={form.grade} onChange={(e) => set("grade", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_GRADES, form.grade)}
+          </select>
+        </Field>
+        <Field label="دوره">
+          <select className="input" value={form.level} onChange={(e) => set("level", e.target.value)} disabled={classLocked}>
+            <option value="">انتخاب کنید</option>
+            {options(ORG_LEVELS, form.level)}
+          </select>
+        </Field>
+        <Field label="تعداد دانش‌آموز دختر">
+          <input className="input" value={form.girlCount} onChange={(e) => set("girlCount", e.target.value)} />
+        </Field>
+        <Field label="تعداد دانش‌آموز پسر">
+          <input className="input" value={form.boyCount} onChange={(e) => set("boyCount", e.target.value)} />
+        </Field>
+        <Field label="جمع کل دانش‌آموزان">
+          <input className="input" value={form.studentCount} readOnly disabled />
+        </Field>
         <div className="md:col-span-3">
           <ActionRow message={msg} type={msgType}>
             <button className="btn-primary">{editing ? "ویرایش" : "افزودن"}</button>
@@ -236,9 +308,11 @@ export default function OrgUnitsPage() {
         <button className="btn-outline" type="button" onClick={() => load(1, limit, q, level)}>
           اعمال فیلتر
         </button>
-        <button className="btn-primary" type="button" onClick={() => { setEditing(null); setForm({ ...empty, level }); setFormOpen(true); }}>
-          افزودن کلاس
-        </button>
+        {classLocked ? null : (
+          <button className="btn-primary" type="button" onClick={() => { setEditing(null); setForm({ ...empty, level }); setFormOpen(true); }}>
+            افزودن کلاس
+          </button>
+        )}
       </div>
       <div className="space-y-3">
         {list.map((school) => {
@@ -306,20 +380,23 @@ export default function OrgUnitsPage() {
                                     type="button"
                                     className="text-sky-700"
                                     onClick={() => {
+                                      const girlCount = row.girlCount ?? "";
+                                      const boyCount = row.boyCount ?? "";
                                       setEditing(row._id);
                                       setForm({
                                         ...empty,
                                         ...row,
                                         gradeCount: row.gradeCount ?? "",
-                                        girlCount: row.girlCount ?? "",
-                                        boyCount: row.boyCount ?? "",
-                                        studentCount: row.studentCount ?? "",
+                                        girlCount,
+                                        boyCount,
+                                        studentCount: String(countDigits(girlCount) + countDigits(boyCount)),
                                       });
                                       setFormOpen(true);
                                     }}
                                   >
                                     ویرایش
                                   </button>
+                                  {classLocked ? null : (
                                   <button
                                     type="button"
                                     className="text-red-700"
@@ -335,6 +412,7 @@ export default function OrgUnitsPage() {
                                   >
                                     حذف
                                   </button>
+                                  )}
                                 </span>
                               ))}
                             </div>
@@ -354,15 +432,19 @@ export default function OrgUnitsPage() {
                         ...empty,
                         ...profile,
                         classTitle: "",
-                        grade: "",
-                        major: "",
-                        gradeList: "",
-                        gradeCount: "",
                         girlCount: "",
                         boyCount: "",
                         studentCount: "",
-                        level: level || profile.level || "",
-                        academicYear: profile.academicYear || "",
+                        ...(classLocked
+                          ? {}
+                          : {
+                              grade: "",
+                              major: "",
+                              gradeList: "",
+                              gradeCount: "",
+                              level: level || profile.level || "",
+                              academicYear: profile.academicYear || "",
+                            }),
                       });
                       setFormOpen(true);
                     }}

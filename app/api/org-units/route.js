@@ -4,7 +4,8 @@ import { fail, json, readJson, clientIp } from "@/lib/http";
 import { addAudit } from "@/lib/logging";
 import { findPaged, parsePaging } from "@/lib/pagination";
 import OrgUnit from "@/models/OrgUnit";
-import { groupOrgUnitSchools, normalizeOrgUnit, orgUnitScope } from "@/lib/orgUnits";
+import { ROLES } from "@/lib/constants";
+import { applyDistrictItClass, digitsOnly, groupOrgUnitSchools, normalizeOrgUnit, orgUnitScope } from "@/lib/orgUnits";
 
 export async function GET(req) {
   const { user, role, error } = await requireUser();
@@ -59,7 +60,16 @@ export async function POST(req) {
   await connectDB();
   const scope = await orgUnitScope(user, role);
   if (!scope.ok) return fail("دسترسی مجاز نیست", 403);
-  const parsed = normalizeOrgUnit(await readJson(req));
+  const body = await readJson(req);
+  let parsed;
+  if (role === ROLES.district_it) {
+    const schoolCode = digitsOnly(body.schoolCode);
+    const existing = await OrgUnit.findOne({ ...scope.filter, schoolCode }).lean();
+    if (!existing) return fail("افزودن واحد سازمانی جدید مجاز نیست. فقط می‌توانید به واحد موجود کلاس اضافه کنید.");
+    parsed = applyDistrictItClass(existing, body);
+  } else {
+    parsed = normalizeOrgUnit(body);
+  }
   if (parsed.error) return fail(parsed.error);
   if (scope.districtCode && parsed.value.districtCode !== scope.districtCode) {
     return fail("فقط واحدهای سازمانی منطقه خودتان قابل ثبت است");
