@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import Feedback from "@/components/Feedback";
 import { REQUEST_EXCEL_ROLES, REQUEST_STATUS_EDIT_ROLES, ROLE_LABELS, SYSTEM_ACCESS_ROLES } from "@/lib/constants";
+import { CARE_MEASURES, DEFAULT_CARE_FORM } from "@/lib/careRules";
 
 export default function SettingsPage() {
   const [allowNewRequestAfterFinal, setAllowNewRequestAfterFinal] = useState(false);
@@ -27,6 +28,12 @@ export default function SettingsPage() {
     Object.fromEntries(REQUEST_STATUS_EDIT_ROLES.map((role) => [role, role === "admin" || role === "hr_manager"]))
   );
   const [services, setServices] = useState([]);
+  const [academicYears, setAcademicYears] = useState([]);
+  const [activeAcademicYear, setActiveAcademicYear] = useState("");
+  const [yearDraft, setYearDraft] = useState("");
+  const [allowDistrictItOrgUnits, setAllowDistrictItOrgUnits] = useState(false);
+  const [allowDistrictItUsers, setAllowDistrictItUsers] = useState(false);
+  const [careForm, setCareForm] = useState(DEFAULT_CARE_FORM);
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("error");
   const [busy, setBusy] = useState(false);
@@ -64,6 +71,11 @@ export default function SettingsPage() {
       )
     );
     setServices(Array.isArray(d.settings?.services) ? d.settings.services : []);
+    setAcademicYears(Array.isArray(d.settings?.academicYears) ? d.settings.academicYears : []);
+    setActiveAcademicYear(d.settings?.activeAcademicYear || "");
+    setAllowDistrictItOrgUnits(Boolean(d.settings?.allowDistrictItOrgUnits));
+    setAllowDistrictItUsers(Boolean(d.settings?.allowDistrictItUsers));
+    setCareForm({ ...DEFAULT_CARE_FORM, ...(d.settings?.careForm || {}) });
   }
 
   useEffect(() => {
@@ -91,6 +103,11 @@ export default function SettingsPage() {
           allowReportLookup,
           allowRequestStatusEdit,
           notifyRequestStatusSms,
+          academicYears,
+          activeAcademicYear,
+          allowDistrictItOrgUnits,
+          allowDistrictItUsers,
+          careForm,
           services,
         },
       });
@@ -178,6 +195,136 @@ export default function SettingsPage() {
             </span>
           </span>
         </label>
+        <div className="border-t pt-4 space-y-3">
+          <div>
+            <h2 className="font-bold text-sm">سال تحصیلی</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              سال‌های تحصیلی برای همه نقش‌ها و سرویس‌ها مشترک است. یکی را به‌عنوان سال فعال انتخاب کنید. قالب هر سال مثل ۱۴۰۵-۱۴۰۶ است.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              className="input max-w-xs"
+              placeholder="1405-1406"
+              value={yearDraft}
+              onChange={(e) => setYearDraft(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => {
+                const year = yearDraft.replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\s/g, "");
+                if (!/^\d{4}-\d{4}$/.test(year)) {
+                  setMsgType("error");
+                  setMsg("سال تحصیلی باید مثل 1405-1406 باشد");
+                  return;
+                }
+                setAcademicYears((list) => (list.includes(year) ? list : [...list, year]));
+                setYearDraft("");
+                setMsg("");
+              }}
+            >
+              افزودن سال
+            </button>
+          </div>
+          {academicYears.length ? (
+            <div className="space-y-2">
+              {academicYears.map((year) => (
+                <label key={year} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="activeAcademicYear"
+                      checked={activeAcademicYear === year}
+                      onChange={() => setActiveAcademicYear(year)}
+                    />
+                    {year}
+                    {activeAcademicYear === year ? <span className="text-xs text-emerald-700">فعال</span> : null}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-red-700 text-xs"
+                    onClick={() => {
+                      setAcademicYears((list) => list.filter((item) => item !== year));
+                      if (activeAcademicYear === year) setActiveAcademicYear("");
+                    }}
+                  >
+                    حذف
+                  </button>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">سال تحصیلی تعریف نشده است.</p>
+          )}
+        </div>
+        <label className="flex items-start gap-3 text-sm leading-7 border-t pt-4">
+          <input
+            type="checkbox"
+            className="mt-1.5"
+            checked={allowDistrictItOrgUnits}
+            onChange={(e) => setAllowDistrictItOrgUnits(e.target.checked)}
+          />
+          <span>
+            کارشناس فناوری اداره منطقه بتواند واحدهای سازمانی همان منطقه را ببیند و ویرایش کند.
+            <span className="block text-xs text-slate-500 mt-1">
+              اگر فعال باشد، منوی اطلاعات واحد سازمانی برای این نقش باز می‌شود و فقط ردیف‌های کد منطقه خودش قابل مشاهده، افزودن و ویرایش است. بارگذاری گروهی اکسل برای این نقش بسته است.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 text-sm leading-7">
+          <input
+            type="checkbox"
+            className="mt-1.5"
+            checked={allowDistrictItUsers}
+            onChange={(e) => setAllowDistrictItUsers(e.target.checked)}
+          />
+          <span>
+            کارشناس فناوری اداره منطقه بتواند کاربران همان منطقه را ببیند و برای واحدهای سازمانی منطقه کاربر اضافه کند.
+            <span className="block text-xs text-slate-500 mt-1">
+              نقش‌های قابل ثبت: مدیر واحد سازمانی و کارشناس انتقالات منطقه. کد منطقه فقط منطقه خودش است و کد واحد سازمانی فقط از واحدهای همان منطقه انتخاب می‌شود.
+            </span>
+          </span>
+        </label>
+        <div className="border-t pt-4 space-y-3">
+          <div>
+            <h2 className="font-bold text-sm">فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت</h2>
+            <p className="text-xs text-slate-500 mt-1">مهلت ثبت همان روز و آستانه هشدار (مشمول تعطیلی) و اخطار (فقط گزارش مدیریتی).</p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="text-sm">مهلت نوبت صبح
+              <input className="input mt-1" value={careForm.morningDeadline} onChange={(e) => setCareForm({ ...careForm, morningDeadline: e.target.value })} placeholder="10:00" />
+            </label>
+            <label className="text-sm">مهلت نوبت عصر
+              <input className="input mt-1" value={careForm.afternoonDeadline} onChange={(e) => setCareForm({ ...careForm, afternoonDeadline: e.target.value })} placeholder="14:00" />
+            </label>
+          </div>
+          {[
+            ["class", "هر کلاس"],
+            ["school", "هر مدرسه"],
+            ["district", "هر منطقه"],
+          ].map(([key, title]) => (
+            <div key={key} className="rounded-xl border border-slate-200 p-3 space-y-2">
+              <div className="text-sm font-medium">{title}</div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <label className="text-xs text-slate-500">واحد هشدار
+                  <select className="input mt-1" value={careForm[`${key}Measure`]} onChange={(e) => setCareForm({ ...careForm, [`${key}Measure`]: e.target.value })}>
+                    {CARE_MEASURES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs text-slate-500">تعداد هشدار
+                  <input className="input mt-1" type="number" min="0" value={careForm[`${key}WarningCount`]} onChange={(e) => setCareForm({ ...careForm, [`${key}WarningCount`]: e.target.value })} />
+                </label>
+                <label className="text-xs text-slate-500">درصد هشدار
+                  <input className="input mt-1" type="number" min="0" value={careForm[`${key}WarningPercent`]} onChange={(e) => setCareForm({ ...careForm, [`${key}WarningPercent`]: e.target.value })} />
+                </label>
+                <label className="text-xs text-slate-500">درصد اخطار
+                  <input className="input mt-1" type="number" min="0" value={careForm[`${key}AlertPercent`]} onChange={(e) => setCareForm({ ...careForm, [`${key}AlertPercent`]: e.target.value })} />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
         <div className="border-t pt-4 space-y-3">
           <div>
             <h2 className="font-bold text-sm">فعال بودن سامانه برای هر نقش</h2>

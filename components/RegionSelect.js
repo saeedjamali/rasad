@@ -53,8 +53,12 @@ export function applicantRegionValue(a, k) {
   return a[k] || "—";
 }
 
-export default function RegionSelect({ value, onChange, required, disabled }) {
-  const regions = useRegions();
+export default function RegionSelect({ value, onChange, required, disabled, onlyCode }) {
+  const allRegions = useRegions();
+  const regions = onlyCode
+    ? allRegions.filter((item) => String(item.districtCode) === String(onlyCode))
+    : allRegions;
+  const locked = Boolean(onlyCode) || disabled;
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
     const s = q.trim();
@@ -89,6 +93,7 @@ export default function RegionSelect({ value, onChange, required, disabled }) {
 
   return (
     <div className="space-y-1">
+      {onlyCode ? null : (
       <input
         className="input"
         placeholder="جستجو کد یا نام منطقه و Enter"
@@ -99,16 +104,20 @@ export default function RegionSelect({ value, onChange, required, disabled }) {
           e.preventDefault();
           pickFromSearch();
         }}
-        disabled={disabled}
+        disabled={locked}
       />
+      )}
       <select
         className="input"
-        value={value || ""}
+        value={value || onlyCode || ""}
         required={required}
-        disabled={disabled}
+        disabled={locked}
         onChange={(e) => onChange(e.target.value, regions.find((r) => r.districtCode === e.target.value))}
       >
-        <option value="">انتخاب از جدول مناطق</option>
+        {onlyCode ? null : <option value="">انتخاب از جدول مناطق</option>}
+        {onlyCode && !regions.some((r) => String(r.districtCode) === String(onlyCode)) ? (
+          <option value={onlyCode}>{onlyCode}</option>
+        ) : null}
         {!selectedInFilter && selected ? (
           <option value={selected.districtCode}>{regionLabel(selected)}</option>
         ) : null}

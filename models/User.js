@@ -9,11 +9,12 @@ const schema = new Schema(
     roles: { type: [String], default: ["personnel"] },
     districtCode: { type: String, default: "" },
     provinceCode: { type: String, default: "17" },
+    schoolCodes: { type: [String], default: [] },
     isActive: { type: Boolean, default: true },
     isLocked: { type: Boolean, default: false },
     sessionEpoch: { type: Number, default: 0 },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 delete mongoose.models.User;

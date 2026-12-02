@@ -1,7 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { json } from "@/lib/http";
-import { ROLES } from "@/lib/constants";
+import { LOG_SECTIONS, ROLES, ROLE_LABELS } from "@/lib/constants";
 import AuditLog from "@/models/AuditLog";
 import RequestLog from "@/models/RequestLog";
 import Request from "@/models/Request";
@@ -79,9 +79,24 @@ export async function GET(req) {
   const sp = new URL(req.url).searchParams;
   const type = sp.get("type") || "audit";
   const q = toEnglishDigits(sp.get("q") || "").trim();
+  const actorRole = sp.get("role") || "";
+  const action = sp.get("action") || "";
+  const sectionId = sp.get("section") || "";
   const paging = parsePaging(sp);
   const Model = type === "request" ? RequestLog : AuditLog;
   const filter = await buildFilter(type, q);
+  const extra = [];
+  if (actorRole && ROLE_LABELS[actorRole]) extra.push({ actorRole });
+  if (action) extra.push({ action });
+  const section = LOG_SECTIONS.find((item) => item.id === sectionId);
+  if (section && type !== "request") {
+    extra.push({ $or: [{ entity: { $in: section.entities } }, { action: { $in: section.actions } }] });
+  }
+  if (extra.length) {
+    const base = Object.keys(filter).length ? [filter] : [];
+    Object.keys(filter).forEach((key) => delete filter[key]);
+    filter.$and = [...base, ...extra];
+  }
   const [result, stats, visits] = await Promise.all([
     findPaged(Model, filter, { createdAt: -1 }, paging),
     actionStats(Model, filter),

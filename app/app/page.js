@@ -18,6 +18,8 @@ import VisitStatsChips from "@/components/VisitStatsChips";
 import StatusBadge from "@/components/StatusBadge";
 import { CategoryBadges } from "@/components/CategoryBadges";
 import FinalResultNote from "@/components/FinalResultNote";
+import { toFaDigits } from "@/lib/dates";
+import { CareGuide, CareWeekReport } from "@/components/CareManagerHelp";
 import { applicantRegionValue } from "@/components/RegionSelect";
 
 const fieldLabel = Object.fromEntries(APPLICANT_FIELDS);
@@ -46,6 +48,7 @@ export default function AppHome() {
   const [reports, setReports] = useState(null);
   const [visits, setVisits] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [careSummary, setCareSummary] = useState(null);
 
   useEffect(() => {
     api("/api/auth/me").then((d) => {
@@ -61,6 +64,9 @@ export default function AppHome() {
       }
       if (["hr_manager", "director_general", "admin", "province_transfer"].includes(d.user?.activeRole)) {
         api("/api/reports").then(setReports).catch(() => {});
+      }
+      if (["org_unit_manager", "district_head", "director_general", "admin"].includes(d.user?.activeRole)) {
+        api("/api/care-forms?scope=home").then(setCareSummary).catch(() => {});
       }
     });
     api("/api/announcements").then((d) => setNews(d.list || []));
@@ -87,6 +93,31 @@ export default function AppHome() {
       </div>
 
       {reports ? <HomeReports reports={reports} /> : null}
+
+      {careSummary?.cards?.length ? (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت</h2>
+            <Link href="/app/care-forms" className="text-sm text-teal-700">مشاهده جزئیات</Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {careSummary.cards.map((card) => (
+              <div key={card.label} className="card p-3">
+                <div className="text-xs text-slate-500">{card.label}</div>
+                <div className="mt-1 text-xl font-bold">{toFaDigits(card.value)}</div>
+              </div>
+            ))}
+          </div>
+          {role === "org_unit_manager" ? (
+            <div className="space-y-3">
+              <CareGuide title="راهنمای ثبت فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت" morningDeadline={careSummary.rules?.morningDeadline} afternoonDeadline={careSummary.rules?.afternoonDeadline} />
+              <div className="card p-3">
+                <CareWeekReport week={careSummary.week || []} />
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {news.length > 0 && (
         <section className="space-y-2">

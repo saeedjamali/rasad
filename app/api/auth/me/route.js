@@ -18,6 +18,7 @@ export async function GET() {
       districtName: region?.districtName || "",
       districtLabel: region ? regionLabel(region) : user.districtCode || "",
       hasPassword: Boolean(user.passwordHash),
+      schoolCodes: user.schoolCodes || [],
     },
   });
 }

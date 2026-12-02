@@ -27,6 +27,8 @@ export default function Shell({ children }) {
   const [shellMsg, setShellMsg] = useState("");
   const [allowDistrictAddApplicant, setAllowDistrictAddApplicant] = useState(false);
   const [allowReportLookup, setAllowReportLookup] = useState(false);
+  const [allowDistrictItOrgUnits, setAllowDistrictItOrgUnits] = useState(false);
+  const [allowDistrictItUsers, setAllowDistrictItUsers] = useState(false);
   const [systemEnabledByRole, setSystemEnabledByRole] = useState({});
   const [anyUserRoleDisabled, setAnyUserRoleDisabled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,6 +78,8 @@ export default function Shell({ children }) {
         setUser(d.user);
         setAllowDistrictAddApplicant(Boolean(s.settings?.allowDistrictAddApplicant));
         setAllowReportLookup(Boolean(s.settings?.allowReportLookup?.[d.user?.activeRole]));
+        setAllowDistrictItOrgUnits(Boolean(s.settings?.allowDistrictItOrgUnits));
+        setAllowDistrictItUsers(Boolean(s.settings?.allowDistrictItUsers));
         const byRole = st.systemEnabledByRole || s.settings?.systemEnabled || {};
         setSystemEnabledByRole(byRole);
         setAnyUserRoleDisabled(
@@ -106,6 +110,12 @@ export default function Shell({ children }) {
       if (m.href === "/app/applicants" && user.activeRole === ROLES.district_transfer) {
         return allowDistrictAddApplicant;
       }
+      if (m.href === "/app/org-units" && user.activeRole === ROLES.district_it) {
+        return allowDistrictItOrgUnits;
+      }
+      if (m.href === "/app/users" && user.activeRole === ROLES.district_it) {
+        return allowDistrictItUsers;
+      }
       if (m.href === "/app/reports") {
         return (
           user.roles.includes("admin") ||
@@ -115,7 +125,7 @@ export default function Shell({ children }) {
       }
       return user.roles.includes("admin") || m.roles.includes(user.activeRole);
     });
-  }, [user, allowDistrictAddApplicant, allowReportLookup]);
+  }, [user, allowDistrictAddApplicant, allowReportLookup, allowDistrictItOrgUnits, allowDistrictItUsers]);
 
   function toggleMenu() {
     setMenuOpen((open) => {
@@ -148,6 +158,8 @@ export default function Shell({ children }) {
       setUser(d.user);
       setAllowDistrictAddApplicant(Boolean(s.settings?.allowDistrictAddApplicant));
       setAllowReportLookup(Boolean(s.settings?.allowReportLookup?.[d.user?.activeRole]));
+      setAllowDistrictItOrgUnits(Boolean(s.settings?.allowDistrictItOrgUnits));
+      setAllowDistrictItUsers(Boolean(s.settings?.allowDistrictItUsers));
       setRolesOpen(false);
       setShellMsg("");
       router.refresh();
@@ -232,7 +244,7 @@ export default function Shell({ children }) {
         <div className="p-4 border-b border-white/10">
           <div className="text-xs opacity-80">اداره کل آموزش و پرورش خراسان رضوی</div>
           <div className="font-bold mt-1">سامانه رصد و پایش درخواست‌ها</div>
-          <div className="text-xs mt-2 opacity-80">سرویس رسیدگی به درخواست‌های انتقال</div>
+          <div className="text-xs mt-2 opacity-80">فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت</div>
         </div>
         <nav className="p-3 flex-1 space-y-1 overflow-y-auto">
           {items.map((m) => (

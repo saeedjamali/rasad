@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { formatDateTime, toFaDigits } from "@/lib/dates";
-import { ROLE_LABELS, SESSION_ACTIVE_MS } from "@/lib/constants";
+import { ACTION_LABELS, LOG_SECTIONS, ROLE_LABELS, SESSION_ACTIVE_MS } from "@/lib/constants";
 import { formatLogDetails, logActionLabel } from "@/lib/logDisplay";
 import Pagination from "@/components/Pagination";
 import { PeriodBarChart, ReportSection } from "@/components/ReportVisuals";
@@ -34,26 +34,37 @@ function ActiveSessionCell({ session }) {
 export default function LogsPage() {
   const [type, setType] = useState("audit");
   const [q, setQ] = useState("");
+  const [role, setRole] = useState("");
+  const [action, setAction] = useState("");
+  const [section, setSection] = useState("");
   const [stats, setStats] = useState(null);
   const { list, page, limit, total, pages, apply } = usePagedList();
 
-  async function load(t = type, nextPage = page, nextLimit = limit, query = q) {
+  async function load(t = type, nextPage = page, nextLimit = limit, filters = {}) {
+    const query = filters.q !== undefined ? filters.q : q;
+    const roleFilter = filters.role !== undefined ? filters.role : role;
+    const actionFilter = filters.action !== undefined ? filters.action : action;
+    const sectionFilter = filters.section !== undefined ? filters.section : section;
     const sp = new URLSearchParams();
     sp.set("type", t);
     if (query) sp.set("q", query);
+    if (roleFilter) sp.set("role", roleFilter);
+    if (actionFilter) sp.set("action", actionFilter);
+    if (sectionFilter && t !== "request") sp.set("section", sectionFilter);
     sp.set("page", String(nextPage));
     sp.set("limit", String(nextLimit));
     const d = await api(`/api/logs?${sp}`);
     if (!(d.list || []).length && (d.page || nextPage) > 1) {
-      return load(t, (d.page || nextPage) - 1, nextLimit, query);
+      return load(t, (d.page || nextPage) - 1, nextLimit, { q: query, role: roleFilter, action: actionFilter, section: sectionFilter });
     }
     apply(d, nextPage, nextLimit);
     setStats(d.stats || null);
   }
 
-  function filterByAction(action) {
-    setQ(action);
-    load(type, 1, limit, action);
+  function filterByAction(nextAction) {
+    setAction(nextAction);
+    setQ("");
+    load(type, 1, limit, { q: "", action: nextAction });
   }
   useEffect(() => {
     load("audit", 1);
@@ -101,16 +112,48 @@ export default function LogsPage() {
             }
           />
         </label>
+        <label className="text-sm">
+          نقش
+          <select className="input mt-1 min-w-52" value={role} onChange={(e) => { setRole(e.target.value); load(type, 1, limit, { role: e.target.value }); }}>
+            <option value="">همه نقش‌ها</option>
+            {Object.entries(ROLE_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          عملیات
+          <select className="input mt-1 min-w-52" value={action} onChange={(e) => { setAction(e.target.value); load(type, 1, limit, { action: e.target.value }); }}>
+            <option value="">همه عملیات</option>
+            {Object.entries(ACTION_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
+        </label>
+        {type === "audit" ? (
+          <label className="text-sm">
+            منو
+            <select className="input mt-1 min-w-52" value={section} onChange={(e) => { setSection(e.target.value); load(type, 1, limit, { section: e.target.value }); }}>
+              <option value="">همه منوها</option>
+              {LOG_SECTIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <button className="btn-primary" type="submit">
           جستجو
         </button>
-        {q ? (
+        {q || role || action || section ? (
           <button
             type="button"
             className="btn-outline"
             onClick={() => {
               setQ("");
-              load(type, 1, limit, "");
+              setRole("");
+              setAction("");
+              setSection("");
+              load(type, 1, limit, { q: "", role: "", action: "", section: "" });
             }}
           >
             پاک کردن فیلتر
