@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const [allowDistrictItOrgUnits, setAllowDistrictItOrgUnits] = useState(false);
   const [allowDistrictItUsers, setAllowDistrictItUsers] = useState(false);
   const [careForm, setCareForm] = useState(DEFAULT_CARE_FORM);
+  const [careHomeDistrict, setCareHomeDistrict] = useState({ showProvince: true, class: true, school: true, region: true });
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("error");
   const [busy, setBusy] = useState(false);
@@ -76,6 +77,12 @@ export default function SettingsPage() {
     setAllowDistrictItOrgUnits(Boolean(d.settings?.allowDistrictItOrgUnits));
     setAllowDistrictItUsers(Boolean(d.settings?.allowDistrictItUsers));
     setCareForm({ ...DEFAULT_CARE_FORM, ...(d.settings?.careForm || {}) });
+    setCareHomeDistrict({
+      showProvince: d.settings?.careHomeDistrict?.showProvince !== false,
+      class: d.settings?.careHomeDistrict?.class !== false,
+      school: d.settings?.careHomeDistrict?.school !== false,
+      region: d.settings?.careHomeDistrict?.region !== false,
+    });
   }
 
   useEffect(() => {
@@ -108,6 +115,7 @@ export default function SettingsPage() {
           allowDistrictItOrgUnits,
           allowDistrictItUsers,
           careForm,
+          careHomeDistrict,
           services,
         },
       });
@@ -327,6 +335,39 @@ export default function SettingsPage() {
         </div>
         <div className="border-t pt-4 space-y-3">
           <div>
+            <h2 className="font-bold text-sm">خلاصه استان در صفحه اصلی رئیس اداره منطقه</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              خلاصه استان جدا از گزارش منطقه محاسبه می‌شود. اگر خاموش باشد، صفحه اصلی رئیس اداره فقط خلاصه منطقه خودش را می‌آورد. با روشن بودن، کلاس، مدرسه و منطقه را جداگانه می‌توان نشان داد یا برداشت.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={careHomeDistrict.showProvince}
+              onChange={(e) => setCareHomeDistrict((current) => ({ ...current, showProvince: e.target.checked }))}
+            />
+            نمایش خلاصه استان
+          </label>
+          <div className="grid sm:grid-cols-3 gap-2">
+            {[
+              ["class", "کلاس"],
+              ["school", "مدرسه"],
+              ["region", "منطقه"],
+            ].map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={careHomeDistrict[key] !== false}
+                  disabled={!careHomeDistrict.showProvince}
+                  onChange={(e) => setCareHomeDistrict((current) => ({ ...current, [key]: e.target.checked }))}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="border-t pt-4 space-y-3">
+          <div>
             <h2 className="font-bold text-sm">فعال بودن سامانه برای هر نقش</h2>
             <p className="text-xs text-slate-500 mt-1">
               اگر برای نقشی تیک نداشته باشد، آن نقش نمی‌تواند وارد سامانه شود و پیام به‌روزرسانی می‌بیند. مدیر سیستم همیشه می‌تواند وارد شود تا تنظیمات را برگرداند.
@@ -460,7 +501,7 @@ export default function SettingsPage() {
             <div>
               <h2 className="font-bold text-sm">سرویس‌های صفحه اصلی</h2>
               <p className="text-xs text-slate-500 mt-1">
-                عنوان، شرح، وضعیت روشن/خاموش و نمایش در صفحه ورود را برای هر سرویس مشخص کنید. می‌توانید سرویس غیرفعال را هم در صفحه اصلی نشان دهید.
+                سرویس روشن، گزارش فعال صفحه اصلی است. ترتیب دکمه‌های بالاتر و پایین‌تر، اولویت نمایش در صفحه اصلی است. با برداشتن «نمایش گزارش در صفحه اصلی» همان گزارش مخفی می‌شود.
               </p>
             </div>
             <button
@@ -469,7 +510,7 @@ export default function SettingsPage() {
               onClick={() =>
                 setServices((list) => [
                   ...list,
-                  { id: `s${Date.now()}`, title: "", description: "", enabled: true, visible: true },
+                  { id: `s${Date.now()}`, kind: "info", title: "", description: "", enabled: true, visible: true },
                 ])
               }
             >
@@ -516,16 +557,28 @@ export default function SettingsPage() {
                             )
                           }
                         />
-                        نمایش در صفحه اصلی
+                        نمایش گزارش در صفحه اصلی
                       </label>
                     </div>
-                    <button
-                      type="button"
-                      className="btn-danger"
-                      onClick={() => setServices((list) => list.filter((_, idx) => idx !== i))}
-                    >
-                      حذف
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button type="button" className="btn-outline" disabled={i === 0} onClick={() => setServices((list) => {
+                        const next = [...list];
+                        [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                        return next;
+                      })}>بالاتر</button>
+                      <button type="button" className="btn-outline" disabled={i === services.length - 1} onClick={() => setServices((list) => {
+                        const next = [...list];
+                        [next[i + 1], next[i]] = [next[i], next[i + 1]];
+                        return next;
+                      })}>پایین‌تر</button>
+                      <button
+                        type="button"
+                        className="btn-danger"
+                        onClick={() => setServices((list) => list.filter((_, idx) => idx !== i))}
+                      >
+                        حذف
+                      </button>
+                    </div>
                   </div>
                   <input
                     className="input"
@@ -538,6 +591,19 @@ export default function SettingsPage() {
                     }
                     required={s.visible !== false}
                   />
+                  <select
+                    className="input"
+                    value={s.kind || "info"}
+                    onChange={(e) =>
+                      setServices((list) =>
+                        list.map((item, idx) => (idx === i ? { ...item, kind: e.target.value } : item))
+                      )
+                    }
+                  >
+                    <option value="transfer">گزارش وضعیت درخواست‌های انتقال</option>
+                    <option value="care">گزارش فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت</option>
+                    <option value="info">فقط معرفی، بدون گزارش</option>
+                  </select>
                   <textarea
                     className="input min-h-24"
                     placeholder="شرح سرویس"

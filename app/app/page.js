@@ -19,7 +19,9 @@ import StatusBadge from "@/components/StatusBadge";
 import { CategoryBadges } from "@/components/CategoryBadges";
 import FinalResultNote from "@/components/FinalResultNote";
 import { toFaDigits } from "@/lib/dates";
+import { formatDayTitle, tehranNow } from "@/lib/careRules";
 import { CareGuide, CareWeekReport } from "@/components/CareManagerHelp";
+import { CountUp, SummaryBlock } from "@/components/CareSummary";
 import { applicantRegionValue } from "@/components/RegionSelect";
 
 const fieldLabel = Object.fromEntries(APPLICANT_FIELDS);
@@ -28,6 +30,62 @@ const detailGroups = APPLICANT_EXTRA_GROUPS.map((group) => ({
   ...group,
   keys: group.keys.filter((k) => PERSONNEL_VISIBLE_FIELDS.includes(k) && !mainFieldSet.has(k)),
 })).filter((group) => group.keys.length);
+
+function careDayLabel(dayKey) {
+  return toFaDigits(formatDayTitle(dayKey || tehranNow().dayKey));
+}
+
+function CareReportLoading() {
+  const [width, setWidth] = useState(8);
+  useEffect(() => {
+    const start = performance.now();
+    let frame = 0;
+    const step = (now) => {
+      const elapsed = (now - start) / 1000;
+      setWidth(Math.min(92, 8 + (1 - Math.exp(-elapsed / 2.2)) * 84));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <div className="space-y-3 py-8" role="status" aria-live="polite">
+      <p className="text-center text-sm font-medium text-slate-700">در حال آماده‌سازی گزارش روز جاری</p>
+      <div className="mx-auto h-2.5 max-w-md overflow-hidden rounded-full bg-emerald-100">
+        <div className="h-full rounded-full bg-gradient-to-l from-emerald-600 to-cyan-400" style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function CareHomeCard({ dayKey, loading, error, note, children }) {
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 bg-gradient-to-l from-emerald-700 via-teal-600 to-cyan-600 px-5 py-4 text-white">
+        <div>
+          <h2 className="font-bold text-lg">گزارش فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت</h2>
+          <p className="mt-1 text-sm text-white/90">{note ? `${note}، ` : ""}گزارش روز جاری، {careDayLabel(dayKey)}</p>
+        </div>
+        <Link href="/app/care-forms" className="shrink-0 rounded-lg bg-white px-3 py-2 text-sm font-medium text-emerald-800 shadow-sm">مشاهده جزئیات</Link>
+      </div>
+      <div className="p-5">
+        {loading ? <CareReportLoading /> : error ? <p className="text-sm text-red-700">{error}</p> : children}
+      </div>
+    </section>
+  );
+}
+
+function CareCount({ value, delay = 0 }) {
+  const raw = String(value ?? "");
+  const match = raw.match(/^(\d+(?:\.\d+)?)(.*)$/);
+  if (!match) return toFaDigits(raw);
+  return (
+    <>
+      <CountUp value={Number(match[1])} decimals={match[1].includes(".") ? 1 : 0} delay={delay} />
+      {toFaDigits(match[2])}
+    </>
+  );
+}
 
 function FieldCard({ fieldKey, applicant }) {
   return (
@@ -49,11 +107,51 @@ export default function AppHome() {
   const [visits, setVisits] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [careSummary, setCareSummary] = useState(null);
+  const [province, setProvince] = useState(null);
+  const [provinceBrief, setProvinceBrief] = useState(null);
+  const [provinceLoad, setProvinceLoad] = useState("idle");
+  const [careLoad, setCareLoad] = useState("idle");
+  const [services, setServices] = useState([]);
 
   useEffect(() => {
     api("/api/auth/me").then((d) => {
       setMe(d.user);
-      if (d.user?.roles?.includes("personnel") || d.user?.activeRole === "personnel") {
+      const roleName = d.user?.activeRole;
+      api("/api/status").then((st) => {
+        const list = st.services || [];
+        setServices(list);
+        const transferOn = list.some((item) => item.kind === "transfer" && item.enabled !== false);
+        const careOn = list.some((item) => item.kind === "care" && item.enabled !== false);
+        if (transferOn && ["hr_manager", "director_general", "admin", "province_transfer"].includes(roleName)) {
+          api("/api/reports").then(setReports).catch(() => {});
+        }
+        if (careOn && ["director_general", "admin"].includes(roleName)) {
+          setCareLoad("loading");
+          api("/api/care-forms?scope=province")
+            .then((data) => { setProvince(data); setCareLoad(data?.report ? "ready" : "error"); })
+            .catch(() => setCareLoad("error"));
+        } else if (careOn && roleName === "district_head") {
+          setCareLoad("loading");
+          api("/api/care-forms?scope=home")
+            .then((data) => {
+              setCareSummary(data);
+              setCareLoad(data?.summary ? "ready" : "error");
+              if (data?.provinceHome?.showProvince) {
+                setProvinceLoad("loading");
+                api("/api/care-forms?scope=province-brief")
+                  .then((brief) => { setProvinceBrief(brief); setProvinceLoad(brief?.report ? "ready" : "error"); })
+                  .catch(() => setProvinceLoad("error"));
+              }
+            })
+            .catch(() => setCareLoad("error"));
+        } else if (careOn && roleName === "org_unit_manager") {
+          setCareLoad("loading");
+          api("/api/care-forms?scope=home")
+            .then((data) => { setCareSummary(data); setCareLoad(data?.cards?.length ? "ready" : "error"); })
+            .catch(() => setCareLoad("error"));
+        }
+      }).catch(() => {});
+      if (d.user?.roles?.includes("personnel") || roleName === "personnel") {
         api("/api/applicants/me").then((a) => setApplicant(a.item));
         api("/api/requests").then((r) => {
           const items = r.list || [];
@@ -61,12 +159,6 @@ export default function AppHome() {
           setAllowNewRequestAfterFinal(Boolean(r.allowNewRequestAfterFinal));
           setAllowRequestSubmit(r.allowRequestSubmit !== false);
         });
-      }
-      if (["hr_manager", "director_general", "admin", "province_transfer"].includes(d.user?.activeRole)) {
-        api("/api/reports").then(setReports).catch(() => {});
-      }
-      if (["org_unit_manager", "district_head", "director_general", "admin"].includes(d.user?.activeRole)) {
-        api("/api/care-forms?scope=home").then(setCareSummary).catch(() => {});
       }
     });
     api("/api/announcements").then((d) => setNews(d.list || []));
@@ -92,32 +184,66 @@ export default function AppHome() {
         ) : null}
       </div>
 
-      {reports ? <HomeReports reports={reports} /> : null}
-
-      {careSummary?.cards?.length ? (
-        <section className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold">فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت</h2>
-            <Link href="/app/care-forms" className="text-sm text-teal-700">مشاهده جزئیات</Link>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            {careSummary.cards.map((card) => (
-              <div key={card.label} className="card p-3">
-                <div className="text-xs text-slate-500">{card.label}</div>
-                <div className="mt-1 text-xl font-bold">{toFaDigits(card.value)}</div>
+      {services.filter((item) => item.enabled !== false).map((service) => {
+        if (service.kind === "transfer" && reports) return <HomeReports key={service.id} reports={reports} />;
+        if (service.kind === "care" && careLoad !== "idle") {
+          if (province?.report) {
+            const report = province.report;
+            return (
+              <CareHomeCard key={service.id} dayKey={report.dayKey} note="خلاصه استان">
+                <SummaryBlock title="خلاصه استان" report={report} care={report.care} total={report.total} regionWaiting={report.warningDistricts} regionDone={report.confirmedDistricts} dayKey={report.dayKey} />
+              </CareHomeCard>
+            );
+          }
+          if (careSummary?.summary) {
+            const summary = careSummary.summary;
+            const provinceOn = Boolean(careSummary.provinceHome?.showProvince);
+            const brief = provinceBrief?.report;
+            return (
+              <div key={service.id} className="space-y-6">
+                <CareHomeCard dayKey={summary.dayKey} note="خلاصه منطقه">
+                  <SummaryBlock title="خلاصه منطقه" report={summary} care={summary.care} total={summary.total} regionWaiting={summary.regionWaiting} regionDone={summary.regionDone} dayKey={summary.dayKey} lists={false} />
+                </CareHomeCard>
+                {provinceOn ? (
+                  <CareHomeCard dayKey={brief?.dayKey || summary.dayKey} note="خلاصه استان" loading={provinceLoad === "loading"} error={provinceLoad === "error" ? "خلاصه استان آماده نشد." : ""}>
+                    {brief ? (
+                      <SummaryBlock title="خلاصه استان" report={brief} care={brief.care} total={brief.total} regionWaiting={brief.warningDistricts} regionDone={brief.confirmedDistricts} dayKey={brief.dayKey} parts={{ class: careSummary.provinceHome.class, school: careSummary.provinceHome.school, region: careSummary.provinceHome.region }} lists={false} />
+                    ) : null}
+                  </CareHomeCard>
+                ) : null}
               </div>
-            ))}
-          </div>
-          {role === "org_unit_manager" ? (
-            <div className="space-y-3">
-              <CareGuide title="راهنمای ثبت فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت" morningDeadline={careSummary.rules?.morningDeadline} afternoonDeadline={careSummary.rules?.afternoonDeadline} />
-              <div className="card p-3">
-                <CareWeekReport week={careSummary.week || []} />
-              </div>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+            );
+          }
+          if (careSummary?.cards?.length) {
+            return (
+              <CareHomeCard key={service.id} dayKey={careSummary.today}>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                    {careSummary.cards.map((card, index) => (
+                      <div key={card.label} className="rounded-xl border border-emerald-100 bg-white p-3">
+                        <div className="text-xs text-slate-500">{card.label}</div>
+                        <div className="mt-1 text-xl font-bold tabular-nums"><CareCount value={card.value} delay={index * 80} /></div>
+                      </div>
+                    ))}
+                  </div>
+                  {role === "org_unit_manager" ? (
+                    <div className="space-y-3">
+                      <CareGuide title="راهنمای ثبت فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت" morningDeadline={careSummary.rules?.morningDeadline} afternoonDeadline={careSummary.rules?.afternoonDeadline} />
+                      <div className="rounded-xl border border-slate-200 p-3">
+                        <CareWeekReport week={careSummary.week || []} />
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </CareHomeCard>
+            );
+          }
+          return (
+            <CareHomeCard key={service.id} loading={careLoad === "loading"} error={careLoad === "error" ? "گزارش روز جاری آماده نشد." : ""} />
+          );
+        }
+        return null;
+      })}
 
       {news.length > 0 && (
         <section className="space-y-2">

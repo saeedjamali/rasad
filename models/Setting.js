@@ -21,6 +21,7 @@ const schema = new Schema(
     notifyRequestStatusSms: { type: Schema.Types.Mixed, default: undefined },
     services: { type: Array, default: undefined },
     careForm: { type: Schema.Types.Mixed, default: undefined },
+    careHomeDistrict: { type: Schema.Types.Mixed, default: undefined },
   },
   { timestamps: true },
 );

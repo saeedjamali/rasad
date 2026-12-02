@@ -82,9 +82,9 @@ export default function HomeReports({ reports }) {
     <section className="card overflow-hidden border-s-4 border-s-[#0f3d5f]">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-slate-50 px-5 py-4">
         <div>
-          <h2 className="font-bold text-lg">گزارش وضعیت درخواست‌ها</h2>
+          <h2 className="font-bold text-lg">گزارش وضعیت درخواست‌های انتقال</h2>
           <p className="text-sm text-slate-500 mt-1">
-            نمای کلی گردش کار، استعلام مناطق و نتیجه نهایی
+            سرویس رسیدگی به درخواست‌های انتقال؛ گردش کار، استعلام مناطق و نتیجه نهایی
           </p>
         </div>
         <Link href="/app/reports" className="btn-outline shrink-0">

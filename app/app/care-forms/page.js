@@ -6,6 +6,7 @@ import Feedback from "@/components/Feedback";
 import { toFaDigits } from "@/lib/dates";
 import { CARE_SHIFTS, evaluateClass, evaluateSchool, formatDayTitle, monthDayKeys, monthLabel, shiftDayKey, tehranNow, weekdayIndex, weekdayLabels, weekdayName } from "@/lib/careRules";
 import { CareGuide, CareWeekReport, CareCalendarLegend } from "@/components/CareManagerHelp";
+import { SummaryBlock } from "@/components/CareSummary";
 
 function pct(value) {
   return toFaDigits(Number(value || 0).toFixed(1));
@@ -118,6 +119,7 @@ export default function CareFormsPage() {
         <p className="text-sm text-slate-500 mt-1">آمار دانش‌آموزان نیازمند مراقبت به تفکیک کلاس، مدرسه و منطقه.</p>
       </div>
       <Feedback message={msg} type={msgType} />
+      {role ? <CareFlow role={role} /> : null}
       {role === "org_unit_manager" ? <ManagerView schools={me.schoolCodes || []} onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
       {role === "district_head" ? <DistrictView onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
       {role === "director_general" || role === "admin" ? <ProvinceView onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
@@ -533,7 +535,32 @@ function gradesOf(rows) {
   return [...map.entries()];
 }
 
-function ClosureCalendar({ anchorDay, slots, onChange }) {
+function CareFlow({ role }) {
+  const steps = [
+    { title: "ثبت روزانه توسط مدیر", text: "مدیر واحد سازمانی فقط در همان روز آمار دانش‌آموزان نیازمند مراقبت را برای هر نوبت ثبت می‌کند." },
+    { title: "مشخص شدن کلاس مشمول تعطیلی", text: "اگر کلاس از آستانه عبور کند، مشمول تعطیلی می‌شود و تا تایید منطقه در انتظار می‌ماند." },
+    { title: "تایید توسط رئیس اداره", text: "رئیس اداره منطقه کلاس یا مدرسه مشمول را تایید می‌کند و وضعیت آن به تعطیل تغییر می‌کند." },
+  ];
+  const current = role === "org_unit_manager" ? 0 : role === "district_head" ? 2 : -1;
+  return (
+    <section className="card p-4">
+      <div className="mb-3 text-sm font-bold">مراحل ثبت و تایید</div>
+      <ol className="grid gap-3 md:grid-cols-3">
+        {steps.map((step, index) => (
+          <li key={step.title} className={`rounded-xl border p-3 ${current === index ? "border-emerald-600 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
+            <div className="flex items-center gap-2">
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${current === index ? "bg-emerald-700" : "bg-[#0f3d5f]"}`}>{fa(index + 1)}</span>
+              <span className="text-sm font-bold">{step.title}</span>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-600">{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ClosureCalendar({ anchorDay, slots, onChange, audience = "district", children }) {
   const [month, setMonth] = useState("");
   useEffect(() => {
     if (anchorDay) setMonth(anchorDay.slice(0, 7));
@@ -551,10 +578,23 @@ function ClosureCalendar({ anchorDay, slots, onChange }) {
   function setShift(dayKey, shift) {
     onChange(slots.map((slot) => (slot.dayKey === dayKey ? { ...slot, shift } : slot)));
   }
+  const forProvince = audience === "province";
   return (
-    <div className="space-y-3">
-      <div className="text-sm font-medium">روز و نوبت تعطیلی</div>
-      <p className="text-xs text-slate-500">از روز آمار به بعد، یک یا چند روز را انتخاب کنید و برای هر روز نوبت تعطیلی را جدا مشخص کنید.</p>
+    <div className="space-y-3 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4">
+      <div>
+        <div className="text-sm font-bold text-amber-950">روز و نوبت تعطیلی</div>
+        <p className="mt-1 text-xs leading-5 text-amber-950">
+          {forProvince
+            ? "این قسمت برای مدیر کل استان است و هنگام تایید تعطیلی منطقه استفاده می‌شود. گزارش آماری نیست."
+            : "این قسمت برای رئیس اداره منطقه است و هنگام تایید کلاس یا مدرسه مشمول استفاده می‌شود. گزارش آماری نیست."}
+        </p>
+      </div>
+      <ul className="list-inside list-disc space-y-1 text-xs leading-5 text-amber-950">
+        <li>امکان ثبت تعطیلی برای امروز و روزهای آینده وجود دارد.</li>
+        <li>برای هر روز، نوبت صبح، عصر، یا صبح و عصر را جدا مشخص کنید.</li>
+        <li>تایید و لغو فقط همان نوبت‌های انتخاب‌شده را شامل می‌شود.</li>
+        <li>روزهای گذشته قابل انتخاب نیستند.</li>
+      </ul>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm">{jy && jm ? fa(monthLabel(jy, jm)) : ""}</div>
         <div className="flex gap-2">
@@ -590,6 +630,7 @@ function ClosureCalendar({ anchorDay, slots, onChange }) {
           ))}
         </div>
       ) : <p className="text-sm text-amber-800">هنوز روز و نوبتی برای تعطیلی انتخاب نشده است.</p>}
+      {children}
     </div>
   );
 }
@@ -784,18 +825,17 @@ function DistrictView({ onError }) {
     <div className="space-y-4">
       <DayNav dayKey={dayKey} onChange={load} />
       <SummaryBlock title="خلاصه منطقه" report={report} care={report.district.care} total={report.district.total} regionWaiting={report.district.warning && !districtConfirmed ? 1 : 0} regionDone={districtConfirmed ? 1 : 0} dayKey={dayKey} />
-      <div className={`card p-4 space-y-3 border-2 ${DISTRICT_TONE[districtTone(report.district, data.rules)].box}`}>
+      <div className="space-y-2">
         <ThresholdGuide rules={data.rules} />
-        <DistrictGraphic item={report} rules={data.rules} />
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Badge item={report.district} scope="district" />
           {report.district.decision?.action === "confirm" ? <span className="text-teal-800">منطقه تعطیل (تایید استان).</span> : report.district.warning ? <span className="text-red-700">منطقه مشمول تعطیلی (فاقد تایید استان).</span> : null}
           {report.district.decision?.action === "request" ? <span className="text-amber-800">درخواست تعطیلی منطقه برای مدیر کل ثبت شده است.</span> : null}
           {closedText(report.district) ? <span>{closedText(report.district)}</span> : null}
         </div>
-        <ClosureCalendar anchorDay={dayKey} slots={slots} onChange={setSlots} />
-        <p className="text-xs text-slate-500">تایید و لغو فقط نوبت‌هایی را شامل می‌شود که در تقویم انتخاب شده‌اند: صبح، عصر، یا صبح و عصر.</p>
-        <div className="flex flex-wrap gap-2">
+      </div>
+      <ClosureCalendar anchorDay={dayKey} slots={slots} onChange={setSlots}>
+        <div className="flex flex-wrap gap-2 border-t border-amber-200 pt-3">
           <button type="button" className="btn-primary" disabled={busy || !selected.length || !slots.length} onClick={() => act("confirm")}>تایید موارد انتخاب‌شده</button>
           <button type="button" className="btn-outline" disabled={busy || !eligibleClasses(report, slots).length} onClick={() => act("confirm", eligibleClasses(report, slots))}>تایید همه کلاس‌های مشمول</button>
           <button type="button" className="btn-outline" disabled={busy || !eligibleSchools(report, slots).length} onClick={() => act("confirm", eligibleSchools(report, slots))}>تایید همه مدارس مشمول</button>
@@ -805,8 +845,8 @@ function DistrictView({ onError }) {
           <button type="button" className="btn-outline" disabled={busy || !confirmedSchools(report, slots).length} onClick={() => act("cancel", confirmedSchools(report, slots))}>لغو تایید همه مدارس</button>
           <button type="button" className="btn-danger" disabled={busy || !selected.length} onClick={() => act("reject")}>رد</button>
         </div>
-        <ReviewTable report={report} selected={selected} setSelected={setSelected} allowClass showStats={false} schoolsStartClosed />
-      </div>
+      </ClosureCalendar>
+      <ReviewTable report={report} selected={selected} setSelected={setSelected} allowClass showStats={false} schoolsStartClosed />
     </div>
   );
 }
@@ -931,238 +971,6 @@ function DayNav({ dayKey, onChange }) {
   );
 }
 
-function summaryUnits(report) {
-  return report?.districts || [report];
-}
-
-function summaryBreakdown(report, kind) {
-  const waiting = [];
-  const done = [];
-  function push(list, item) {
-    list.push(item);
-  }
-  for (const unit of summaryUnits(report)) {
-    const districtCode = unit.districtCode || "";
-    const districtName = unit.schools?.[0]?.districtName || "";
-    if (kind === "district") {
-      const confirmed = unit.district?.decision?.action === "confirm";
-      const base = {
-        title: `منطقه ${fa(districtCode)}${districtName ? `، ${districtName}` : ""}`,
-        meta: `${fa(unit.district?.care)} دانش‌آموز نیازمند مراقبت، ${pct(unit.district?.percent)}٪`,
-        excel: {
-          "کد منطقه": districtCode,
-          "نام منطقه": districtName,
-          "دانش‌آموز نیازمند مراقبت": Number(unit.district?.care || 0),
-          "کل دانش‌آموزان": Number(unit.district?.total || 0),
-          "درصد": Number(unit.district?.percent || 0),
-        },
-      };
-      if (report.districts) {
-        if (unit.district?.warning) push(waiting, { ...base, key: `${districtCode}|wait` });
-        if (confirmed) push(done, { ...base, key: `${districtCode}|done` });
-      } else if (confirmed) push(done, { ...base, key: districtCode });
-      else if (unit.district?.warning) push(waiting, { ...base, key: districtCode });
-      continue;
-    }
-    for (const school of unit.schools || []) {
-      const schoolTitle = school.schoolName ? `${school.schoolName} (${fa(school.schoolCode)})` : fa(school.schoolCode);
-      const place = districtCode ? `منطقه ${fa(districtCode)}` : "";
-      if (kind === "school") {
-        const item = {
-          key: `${districtCode}|${school.schoolCode}`,
-          title: schoolTitle,
-          meta: [place, `${fa(school.care)} از ${fa(school.total)}`].filter(Boolean).join(" · "),
-          groupKey: districtCode || "—",
-          groupTitle: districtCode ? `منطقه ${fa(districtCode)}${districtName ? `، ${districtName}` : ""}` : "بدون منطقه",
-          excel: {
-            "کد منطقه": districtCode,
-            "نام منطقه": districtName,
-            "کد مدرسه": school.schoolCode || "",
-            "نام مدرسه": school.schoolName || "",
-            "مدیر مدرسه": (school.managers || []).map((manager) => manager.fullName).filter(Boolean).join(" | "),
-            "شماره همراه مدیر": (school.managers || []).map((manager) => manager.mobile).filter(Boolean).join(" | "),
-            "دانش‌آموز نیازمند مراقبت": Number(school.care || 0),
-            "کل دانش‌آموزان": Number(school.total || 0),
-          },
-        };
-        if (school.warning) push(waiting, item);
-        if (school.confirmedSchool) push(done, { ...item, key: `${item.key}|done` });
-        continue;
-      }
-      for (const shift of school.shifts || []) {
-        const shiftLabel = shift.shift === "afternoon" ? "عصر" : "صبح";
-        for (const row of shift.rows || []) {
-          const item = {
-            key: `${districtCode}|${school.schoolCode}|${shift.shift}|${row.grade}|${row.classTitle}|${row.major || ""}`,
-            title: `${row.classTitle || "کلاس"}، پایه ${row.grade || "—"}${row.major ? `، ${row.major}` : ""}`,
-            meta: [schoolTitle, shiftLabel, place, `${fa(row.care)} از ${fa(row.total)}`].filter(Boolean).join(" · "),
-            groupKey: `${districtCode}|${school.schoolCode}`,
-            groupTitle: schoolTitle,
-            excel: {
-              "کد منطقه": districtCode,
-              "نام منطقه": districtName,
-              "کد مدرسه": school.schoolCode || "",
-              "نام مدرسه": school.schoolName || "",
-              "مدیر مدرسه": (school.managers || []).map((manager) => manager.fullName).filter(Boolean).join(" | "),
-              "شماره همراه مدیر": (school.managers || []).map((manager) => manager.mobile).filter(Boolean).join(" | "),
-              "نوبت": shiftLabel,
-              "پایه": row.grade || "",
-              "کلاس": row.classTitle || "",
-              "رشته": row.major || "",
-              "دانش‌آموز نیازمند مراقبت": Number(row.care || 0),
-              "کل دانش‌آموزان": Number(row.total || 0),
-            },
-          };
-          if (row.decision?.action === "confirm") push(done, item);
-          else if (row.warning) push(waiting, item);
-        }
-      }
-    }
-  }
-  return { waiting, done };
-}
-
-async function downloadSummaryExcel(kind, breakdown, dayKey) {
-  const XLSX = await import("xlsx");
-  const status = { class: ["کلاس مشمول تعطیلی", "کلاس تعطیل"], school: ["مدرسه مشمول تعطیلی", "مدرسه تعطیل"], district: ["منطقه مشمول تعطیلی", "منطقه تعطیل"] };
-  const rows = [
-    ...breakdown.waiting.map((item) => ({ وضعیت: status[kind][0], ...item.excel })),
-    ...breakdown.done.map((item) => ({ وضعیت: status[kind][1], ...item.excel })),
-  ];
-  const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ وضعیت: "موردی نیست" }]);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "فهرست");
-  XLSX.writeFile(book, `care-${kind}-${dayKey || "day"}.xlsx`);
-}
-
-function SummaryList({ title, items, tone, grouped }) {
-  const [page, setPage] = useState(0);
-  const [openGroup, setOpenGroup] = useState("");
-  const pageSize = 10;
-  const groups = useMemo(() => {
-    if (!grouped) return [];
-    const map = new Map();
-    for (const item of items) {
-      const key = item.groupKey || "—";
-      if (!map.has(key)) map.set(key, { key, title: item.groupTitle || key, items: [] });
-      map.get(key).items.push(item);
-    }
-    return [...map.values()];
-  }, [grouped, items]);
-  const source = grouped ? groups : items;
-  const pages = Math.max(1, Math.ceil(source.length / pageSize));
-  const current = Math.min(page, pages - 1);
-  const slice = source.slice(current * pageSize, current * pageSize + pageSize);
-  const box = tone === "done" ? "border-teal-200 bg-teal-50" : "border-red-200 bg-red-50";
-  const heading = tone === "done" ? "text-teal-900" : "text-red-900";
-  return (
-    <div className={`rounded-xl border p-3 ${box}`}>
-      <div className={`text-xs font-bold ${heading}`}>{title} ({fa(items.length)})</div>
-      <div className="mt-2 space-y-2">
-        {grouped ? slice.map((group) => (
-          <div key={group.key} className="rounded-lg border border-white/80 bg-white/70">
-            <button type="button" className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-right text-sm" onClick={() => setOpenGroup(openGroup === group.key ? "" : group.key)}>
-              <span className="font-medium">{group.title}</span>
-              <span className="text-xs text-slate-500">{fa(group.items.length)} {openGroup === group.key ? "— بستن" : ""}</span>
-            </button>
-            {openGroup === group.key ? (
-              <ul className="space-y-1 border-t px-2 py-2">
-                {group.items.map((item) => (
-                  <li key={item.key} className="text-sm">
-                    <div>{item.title}</div>
-                    {item.meta ? <div className="text-xs text-slate-600">{item.meta}</div> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        )) : slice.map((item) => (
-          <div key={item.key} className="text-sm">
-            <div className="font-medium">{item.title}</div>
-            {item.meta ? <div className="text-xs text-slate-600">{item.meta}</div> : null}
-          </div>
-        ))}
-        {!source.length ? <p className="text-sm text-slate-500">موردی نیست.</p> : null}
-      </div>
-      {pages > 1 ? (
-        <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-          <button type="button" className="btn-outline" disabled={current === 0} onClick={() => { setPage(current - 1); setOpenGroup(""); }}>قبلی</button>
-          <span>{fa(current + 1)} از {fa(pages)}</span>
-          <button type="button" className="btn-outline" disabled={current >= pages - 1} onClick={() => { setPage(current + 1); setOpenGroup(""); }}>بعدی</button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function SummaryPair({ title, waitingLabel, waiting, doneLabel, done, active, onClick }) {
-  const total = Number(waiting || 0) + Number(done || 0);
-  const waitingWidth = total ? (Number(waiting || 0) / total) * 100 : 0;
-  const doneWidth = total ? (Number(done || 0) / total) * 100 : 0;
-  return (
-    <button type="button" onClick={onClick} className={`card w-full space-y-2 p-3 text-right ${active ? "ring-2 ring-[#0f3d5f]" : ""}`}>
-      <div className="text-xs font-medium text-slate-500">{title}</div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <div className="text-[11px] leading-5 text-red-800">{waitingLabel}</div>
-          <div className="text-2xl font-bold">{fa(waiting)}</div>
-        </div>
-        <div>
-          <div className="text-[11px] leading-5 text-teal-800">{doneLabel}</div>
-          <div className="text-2xl font-bold">{fa(done)}</div>
-        </div>
-      </div>
-      <div className="flex h-2 overflow-hidden rounded-full bg-slate-100" dir="ltr">
-        <div className="bg-red-500" style={{ width: `${waitingWidth}%` }} />
-        <div className="bg-teal-600" style={{ width: `${doneWidth}%` }} />
-      </div>
-      <div className="text-[11px] text-slate-400">{active ? "بستن فهرست" : "نمایش فهرست"}</div>
-    </button>
-  );
-}
-
-const SUMMARY_LISTS = {
-  class: ["کلاس‌های مشمول تعطیلی", "کلاس‌های تعطیل"],
-  school: ["مدارس مشمول تعطیلی", "مدارس تعطیل"],
-  district: ["مناطق مشمول تعطیلی", "مناطق تعطیل"],
-};
-
-function SummaryBlock({ title, report, care, total, regionWaiting, regionDone, dayKey }) {
-  const [open, setOpen] = useState("");
-  const percent = total ? (Number(care || 0) / Number(total)) * 100 : 0;
-  const breakdown = open ? summaryBreakdown(report, open) : null;
-  function choose(kind) { setOpen(open === kind ? "" : kind); }
-  return (
-    <div className="space-y-2">
-      <div className="text-sm font-bold">{title}</div>
-      <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <SummaryPair title="کلاس" waitingLabel="مشمول تعطیلی (در انتظار تایید منطقه)" waiting={report.warningClasses} doneLabel="تعطیل (تایید منطقه)" done={report.confirmedClasses} active={open === "class"} onClick={() => choose("class")} />
-        <SummaryPair title="مدرسه" waitingLabel="مشمول تعطیلی (در انتظار تایید منطقه)" waiting={report.warningSchools} doneLabel="تعطیل (تایید منطقه)" done={report.confirmedSchools} active={open === "school"} onClick={() => choose("school")} />
-        <SummaryPair title="منطقه" waitingLabel="مشمول تعطیلی (فاقد تایید استان)" waiting={regionWaiting} doneLabel="تعطیل (تایید استان)" done={regionDone} active={open === "district"} onClick={() => choose("district")} />
-        <div className="card p-3 space-y-2">
-          <div className="text-xs font-medium text-slate-500">دانش‌آموز</div>
-          <div className="text-[11px] text-slate-500">دانش‌آموز نیازمند مراقبت</div>
-          <div className="text-2xl font-bold">{fa(care)} <span className="text-sm font-medium text-slate-500">از {fa(total)}</span></div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100" dir="ltr">
-            <div className="h-full bg-[#0f3d5f]" style={{ width: `${Math.min(100, percent)}%` }} />
-          </div>
-          <div className="text-xs text-slate-500">{pct(percent)}٪ از کل دانش‌آموزان</div>
-        </div>
-      </div>
-      {breakdown ? (
-        <div className="space-y-2">
-          <div className="flex justify-end">
-            <button type="button" className="btn-outline" onClick={() => downloadSummaryExcel(open, breakdown, dayKey)}>خروجی اکسل</button>
-          </div>
-          <div className="grid md:grid-cols-2 gap-3">
-            <SummaryList key={`${open}|wait`} title={SUMMARY_LISTS[open][0]} items={breakdown.waiting} tone="wait" grouped={open !== "district"} />
-            <SummaryList key={`${open}|done`} title={SUMMARY_LISTS[open][1]} items={breakdown.done} tone="done" grouped={open !== "district"} />
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 function ProvinceView({ onError }) {
   const onErrorRef = useRef(onError);
@@ -1305,13 +1113,14 @@ function ProvinceView({ onError }) {
               {opened.district.decision?.action === "request" ? <span className="text-amber-800">درخواست رییس اداره ثبت شده</span> : null}
               {closedText(opened.district) ? <span>{closedText(opened.district)}</span> : null}
             </div>
-            <ClosureCalendar anchorDay={dayKey} slots={slots} onChange={setSlots} />
-            <div className="flex flex-wrap gap-2">
+            <ClosureCalendar anchorDay={dayKey} slots={slots} onChange={setSlots} audience="province">
+            <div className="flex flex-wrap gap-2 border-t border-amber-200 pt-3">
               <button type="button" className="btn-primary" disabled={busy || !selected.length || !slots.length} onClick={() => act("confirm")}>تایید تعطیلی منطقه</button>
               <button type="button" className="btn-outline" disabled={busy || !(report.districts || []).some((item) => item.district.decision?.action === "confirm" && selected.includes(item.districtCode))} onClick={() => act("cancel", (report.districts || []).filter((item) => item.district.decision?.action === "confirm" && selected.includes(item.districtCode)).map((item) => ({ scope: "district", districtCode: item.districtCode })))}>لغو تایید مناطق انتخاب‌شده</button>
               <button type="button" className="btn-outline" disabled={busy || !(report.districts || []).some((item) => item.district.decision?.action === "confirm")} onClick={() => act("cancel", (report.districts || []).filter((item) => item.district.decision?.action === "confirm").map((item) => ({ scope: "district", districtCode: item.districtCode })))}>لغو تایید همه مناطق</button>
               <button type="button" className="btn-danger" disabled={busy || !selected.length} onClick={() => act("reject")}>رد</button>
             </div>
+            </ClosureCalendar>
             <ReviewTable report={opened} selected={[]} setSelected={() => {}} allowClass={false} showStats={false} schoolsStartClosed />
           </div>
         ) : null}
