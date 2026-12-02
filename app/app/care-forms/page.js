@@ -121,14 +121,14 @@ export default function CareFormsPage() {
       <Feedback message={msg} type={msgType} />
       {role ? <CareFlow role={role} /> : null}
       {!role && !msg ? <ReportLoading label="در حال آماده‌سازی گزارش روز جاری" /> : null}
-      {role === "org_unit_manager" ? <ManagerView schools={me.schoolCodes || []} onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
+      {role === "org_unit_manager" ? <ManagerView schools={me.schoolCodes || []} onError={(e) => { setMsgType("error"); setMsg(e.message); }} onClear={() => setMsg("")} /> : null}
       {role === "district_head" ? <DistrictView onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
       {role === "director_general" || role === "admin" ? <ProvinceView onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
     </div>
   );
 }
 
-function ManagerView({ schools, onError }) {
+function ManagerView({ schools, onError, onClear }) {
   const [schoolCode, setSchoolCode] = useState(schools[0] || "");
   const [mode, setMode] = useState("week");
   const [month, setMonth] = useState("");
@@ -141,6 +141,7 @@ function ManagerView({ schools, onError }) {
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState("");
   const [home, setHome] = useState(null);
+  const [savedNote, setSavedNote] = useState("");
 
   useEffect(() => { setSchoolCode(schools[0] || ""); }, [schools]);
   useEffect(() => {
@@ -176,12 +177,19 @@ function ManagerView({ schools, onError }) {
 
   async function save() {
     setBusy(true);
+    setSavedNote("");
     try {
       const saved = await api("/api/care-forms", {
         method: "POST",
         body: { schoolCode, dayKey, shift, rows: form.rows },
       });
       setForm(saved);
+      onClear?.();
+      const shiftLabel = shift === "afternoon" ? "عصر" : "صبح";
+      setSavedNote(`فرم آماری نوبت ${shiftLabel} برای ${fa(formatDayTitle(dayKey))} ذخیره شد.`);
+      const q = new URLSearchParams({ scope: "calendar", schoolCode, mode });
+      if (mode === "month" && month) q.set("month", month);
+      api(`/api/care-forms?${q}`).then(setCalendar).catch(() => {});
     } catch (e) { onError(e); }
     finally { setBusy(false); }
   }
@@ -244,7 +252,7 @@ function ManagerView({ schools, onError }) {
             const active = key === dayKey;
             const open = key === calendar?.openDay;
             return (
-              <button key={key} type="button" onClick={() => { setDayKey(key); setShift(defaultShift()); setForm(null); }} className={`rounded-xl border p-2 text-sm ${open ? "border-teal-700 bg-teal-50 font-bold" : "border-slate-200 font-normal text-slate-500"} ${active ? "ring-2 ring-teal-600" : ""}`}>
+              <button key={key} type="button" onClick={() => { setDayKey(key); setShift(defaultShift()); setForm(null); setSavedNote(""); }} className={`rounded-xl border p-2 text-sm ${open ? "border-teal-700 bg-teal-50 font-bold" : "border-slate-200 font-normal text-slate-500"} ${active ? "ring-2 ring-teal-600" : ""}`}>
                 <div className="text-[11px] leading-4">{weekdayName(key)}</div>
                 <div>{fa(key.slice(8))}</div>
                 {open ? <div className="text-[10px] text-teal-800">قابل ثبت</div> : null}
@@ -270,7 +278,7 @@ function ManagerView({ schools, onError }) {
           </div>
           <div className="flex gap-2">
             {CARE_SHIFTS.map((item) => (
-              <button key={item.id} type="button" className={shift === item.id ? "btn-primary" : "btn-outline"} onClick={() => setShift(item.id)}>{item.label}</button>
+              <button key={item.id} type="button" className={shift === item.id ? "btn-primary" : "btn-outline"} onClick={() => { setShift(item.id); setSavedNote(""); }}>{item.label}</button>
             ))}
           </div>
           {form?.rows ? (
@@ -330,6 +338,11 @@ function ManagerView({ schools, onError }) {
                 </table>
               </div>
               <button type="button" className="btn-primary" disabled={!form.editable || busy} onClick={save}>{busy ? "در حال ذخیره..." : "ثبت فرم"}</button>
+              {savedNote ? (
+                <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800" role="status">
+                  {savedNote}
+                </p>
+              ) : null}
             </>
           ) : null}
         </div>
