@@ -65,34 +65,42 @@ function CareReportLoading() {
   );
 }
 
-function CareHomeCard({ dayKey, loading, error, note, children }) {
+function CareHomeCard({ dayKey, loading, error, note, open = true, onToggle, children }) {
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 bg-gradient-to-l from-emerald-700 via-teal-600 to-cyan-600 px-5 py-4 text-white">
-        <div>
+        <button type="button" className="min-w-0 flex-1 text-right" onClick={onToggle} aria-expanded={open}>
           <h2 className="font-bold text-lg">
             گزارش فرم آماری دستورالعمل موقت کنترل، پیشگیری و مراقبت
           </h2>
           <p className="mt-1 text-sm text-white/90">
             {note ? `${note}، ` : ""}گزارش روز جاری، {careDayLabel(dayKey)}
           </p>
+        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/app/care-forms"
+            className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-emerald-800 shadow-sm"
+            onClick={(event) => event.stopPropagation()}
+          >
+            مشاهده جزئیات
+          </Link>
+          <button type="button" className="rounded-lg border border-white/70 px-3 py-2 text-sm" onClick={onToggle}>
+            {open ? "بستن" : "باز کردن"}
+          </button>
         </div>
-        <Link
-          href="/app/care-forms"
-          className="shrink-0 rounded-lg bg-white px-3 py-2 text-sm font-medium text-emerald-800 shadow-sm"
-        >
-          مشاهده جزئیات
-        </Link>
       </div>
-      <div className="p-5">
-        {loading ? (
-          <CareReportLoading />
-        ) : error ? (
-          <p className="text-sm text-red-700">{error}</p>
-        ) : (
-          children
-        )}
-      </div>
+      {open ? (
+        <div className="p-5">
+          {loading ? (
+            <CareReportLoading />
+          ) : error ? (
+            <p className="text-sm text-red-700">{error}</p>
+          ) : (
+            children
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -139,6 +147,8 @@ export default function AppHome() {
   const [province, setProvince] = useState(null);
   const [careLoad, setCareLoad] = useState("idle");
   const [services, setServices] = useState([]);
+  const [openReport, setOpenReport] = useState("");
+  const [reportChosen, setReportChosen] = useState(false);
 
   useEffect(() => {
     api("/api/auth/me").then((d) => {
@@ -222,6 +232,20 @@ export default function AppHome() {
 
   const role = me?.activeRole;
   const isPersonnel = role === "personnel";
+  const visibleReportIds = services
+    .filter((item) => item.enabled !== false)
+    .filter((service) => {
+      if (service.kind === "transfer" && reports) return true;
+      if (service.kind === "care" && careLoad !== "idle" && careLoad !== "off") return true;
+      return false;
+    })
+    .map((service) => service.id);
+  const activeReportId = reportChosen ? openReport : visibleReportIds[0] || "";
+  function toggleReport(id) {
+    const active = reportChosen ? openReport : visibleReportIds[0] || "";
+    setReportChosen(true);
+    setOpenReport(active === id ? "" : id);
+  }
 
   return (
     <div className="space-y-6">
@@ -245,7 +269,7 @@ export default function AppHome() {
         .filter((item) => item.enabled !== false)
         .map((service) => {
           if (service.kind === "transfer" && reports)
-            return <HomeReports key={service.id} reports={reports} />;
+            return <HomeReports key={service.id} reports={reports} open={activeReportId === service.id} onToggle={() => toggleReport(service.id)} />;
           if (
             service.kind === "care" &&
             careLoad !== "idle" &&
@@ -258,6 +282,8 @@ export default function AppHome() {
                   key={service.id}
                   dayKey={report.dayKey}
                   note="خلاصه استان"
+                  open={activeReportId === service.id}
+                  onToggle={() => toggleReport(service.id)}
                 >
                   <SummaryBlock
                     title="خلاصه استان"
@@ -279,6 +305,8 @@ export default function AppHome() {
                   key={service.id}
                   dayKey={summary.dayKey}
                   note="خلاصه منطقه"
+                  open={activeReportId === service.id}
+                  onToggle={() => toggleReport(service.id)}
                 >
                   <SummaryBlock
                     title="خلاصه منطقه"
@@ -300,7 +328,7 @@ export default function AppHome() {
             }
             if (careSummary?.cards?.length) {
               return (
-                <CareHomeCard key={service.id} dayKey={careSummary.today}>
+                <CareHomeCard key={service.id} dayKey={careSummary.today} open={activeReportId === service.id} onToggle={() => toggleReport(service.id)}>
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
                       {careSummary.cards.map((card, index) => (
@@ -340,6 +368,8 @@ export default function AppHome() {
                 key={service.id}
                 loading={careLoad === "loading"}
                 error={careLoad === "error" ? "گزارش روز جاری آماده نشد." : ""}
+                open={activeReportId === service.id}
+                onToggle={() => toggleReport(service.id)}
               />
             );
           }

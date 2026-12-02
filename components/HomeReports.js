@@ -38,7 +38,7 @@ const HOME_CHART_SERIES = [
   { key: "closed", label: "بررسی نهایی", color: "#0f766e" },
 ];
 
-export default function HomeReports({ reports }) {
+export default function HomeReports({ reports, open = true, onToggle }) {
   if (!reports) return null;
   const total = reports.total || 0;
   const inquiryTotal = reports.inquiryTotal ?? 0;
@@ -80,18 +80,21 @@ export default function HomeReports({ reports }) {
 
   return (
     <section className="card overflow-hidden border-s-4 border-s-[#0f3d5f]">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-slate-50 px-5 py-4">
-        <div>
+      <div className={`flex flex-wrap items-start justify-between gap-3 bg-slate-50 px-5 py-4 ${open ? "border-b" : ""}`}>
+        <button type="button" className="min-w-0 flex-1 text-right" onClick={onToggle} aria-expanded={open}>
           <h2 className="font-bold text-lg">گزارش وضعیت درخواست‌های انتقال</h2>
           <p className="text-sm text-slate-500 mt-1">
             سرویس رسیدگی به درخواست‌های انتقال؛ گردش کار، استعلام مناطق و نتیجه نهایی
           </p>
+        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link href="/app/reports" className="btn-outline" onClick={(event) => event.stopPropagation()}>
+            گزارش کامل
+          </Link>
+          <button type="button" className="btn-outline" onClick={onToggle}>{open ? "بستن" : "باز کردن"}</button>
         </div>
-        <Link href="/app/reports" className="btn-outline shrink-0">
-          گزارش کامل
-        </Link>
       </div>
-      <div className="p-5 space-y-6">
+      {open ? <div className="p-5 space-y-6">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="text-xs text-slate-500">کل درخواست‌ها</div>
@@ -169,7 +172,7 @@ export default function HomeReports({ reports }) {
             <CollapsibleHBarList items={inquiryItems} total={inquiryTotal} />
           </div>
         ) : null}
-      </div>
+      </div> : null}
     </section>
   );
 }

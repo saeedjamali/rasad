@@ -120,6 +120,7 @@ export default function CareFormsPage() {
       </div>
       <Feedback message={msg} type={msgType} />
       {role ? <CareFlow role={role} /> : null}
+      {!role && !msg ? <ReportLoading label="در حال آماده‌سازی گزارش روز جاری" /> : null}
       {role === "org_unit_manager" ? <ManagerView schools={me.schoolCodes || []} onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
       {role === "district_head" ? <DistrictView onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
       {role === "director_general" || role === "admin" ? <ProvinceView onError={(e) => { setMsgType("error"); setMsg(e.message); }} /> : null}
@@ -778,6 +779,32 @@ function confirmedSchools(report, slots) {
   return items;
 }
 
+function ReportLoading({ label = "در حال آماده‌سازی گزارش" }) {
+  const [width, setWidth] = useState(8);
+  useEffect(() => {
+    const start = performance.now();
+    let frame = 0;
+    const step = (now) => {
+      const elapsed = (now - start) / 1000;
+      setWidth(Math.min(92, 8 + (1 - Math.exp(-elapsed / 2.2)) * 84));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <div className="card space-y-3 px-5 py-8" role="status" aria-live="polite">
+      <p className="text-center text-sm font-medium text-slate-700">{label}</p>
+      <div className="mx-auto h-2.5 max-w-md overflow-hidden rounded-full bg-emerald-100">
+        <div
+          className="h-full rounded-full bg-gradient-to-l from-emerald-600 to-cyan-400"
+          style={{ width: `${width}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function DistrictView({ onError }) {
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
@@ -786,16 +813,18 @@ function DistrictView({ onError }) {
   const [selected, setSelected] = useState([]);
   const [slots, setSlots] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   function load(day) {
     const target = day || savedCareDay();
     const q = target ? `?scope=district&day=${target}` : "?scope=district";
+    setLoading(true);
     api(`/api/care-forms${q}`).then((d) => {
       rememberCareDay(d.report.dayKey);
       setData(d);
       setDayKey(d.report.dayKey);
       setSelected([]);
-    }).catch((e) => onErrorRef.current(e));
+    }).catch((e) => onErrorRef.current(e)).finally(() => setLoading(false));
   }
   useEffect(() => { load(savedCareDay()); }, []);
 
@@ -818,6 +847,9 @@ function DistrictView({ onError }) {
     finally { setBusy(false); }
   }
 
+  if (loading) {
+    return <ReportLoading label={dayKey ? "در حال آماده‌سازی گزارش این روز" : "در حال آماده‌سازی گزارش روز جاری"} />;
+  }
   if (!data?.report) return null;
   const report = data.report;
   const districtConfirmed = report.district.decision?.action === "confirm";
@@ -986,16 +1018,18 @@ function ProvinceView({ onError }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [fullTiles, setFullTiles] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   function load(day) {
     const target = day || savedCareDay();
     const q = target ? `?scope=province&day=${target}` : "?scope=province";
+    setLoading(true);
     api(`/api/care-forms${q}`).then((d) => {
       rememberCareDay(d.report.dayKey);
       setData(d);
       setDayKey(d.report.dayKey);
       setSelected([]);
-    }).catch((e) => onErrorRef.current(e));
+    }).catch((e) => onErrorRef.current(e)).finally(() => setLoading(false));
   }
   useEffect(() => { load(savedCareDay()); }, []);
 
@@ -1030,6 +1064,9 @@ function ProvinceView({ onError }) {
     return filtered;
   }, [data, query, sortBy, statusFilter]);
 
+  if (loading) {
+    return <ReportLoading label={dayKey ? "در حال آماده‌سازی گزارش این روز" : "در حال آماده‌سازی گزارش روز جاری"} />;
+  }
   if (!data?.report) return null;
   const report = data.report;
   const opened = districts.find((item) => item.districtCode === open) || null;
