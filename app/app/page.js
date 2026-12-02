@@ -108,8 +108,6 @@ export default function AppHome() {
   const [showDetails, setShowDetails] = useState(false);
   const [careSummary, setCareSummary] = useState(null);
   const [province, setProvince] = useState(null);
-  const [provinceBrief, setProvinceBrief] = useState(null);
-  const [provinceLoad, setProvinceLoad] = useState("idle");
   const [careLoad, setCareLoad] = useState("idle");
   const [services, setServices] = useState([]);
 
@@ -135,13 +133,7 @@ export default function AppHome() {
           api("/api/care-forms?scope=home")
             .then((data) => {
               setCareSummary(data);
-              setCareLoad(data?.summary ? "ready" : "error");
-              if (data?.provinceHome?.showProvince) {
-                setProvinceLoad("loading");
-                api("/api/care-forms?scope=province-brief")
-                  .then((brief) => { setProvinceBrief(brief); setProvinceLoad(brief?.report ? "ready" : "error"); })
-                  .catch(() => setProvinceLoad("error"));
-              }
+              setCareLoad(data?.provinceHome?.showSummary ? (data?.summary ? "ready" : "error") : "off");
             })
             .catch(() => setCareLoad("error"));
         } else if (careOn && roleName === "org_unit_manager") {
@@ -186,7 +178,7 @@ export default function AppHome() {
 
       {services.filter((item) => item.enabled !== false).map((service) => {
         if (service.kind === "transfer" && reports) return <HomeReports key={service.id} reports={reports} />;
-        if (service.kind === "care" && careLoad !== "idle") {
+        if (service.kind === "care" && careLoad !== "idle" && careLoad !== "off") {
           if (province?.report) {
             const report = province.report;
             return (
@@ -197,21 +189,11 @@ export default function AppHome() {
           }
           if (careSummary?.summary) {
             const summary = careSummary.summary;
-            const provinceOn = Boolean(careSummary.provinceHome?.showProvince);
-            const brief = provinceBrief?.report;
+            const parts = careSummary.provinceHome || {};
             return (
-              <div key={service.id} className="space-y-6">
-                <CareHomeCard dayKey={summary.dayKey} note="خلاصه منطقه">
-                  <SummaryBlock title="خلاصه منطقه" report={summary} care={summary.care} total={summary.total} regionWaiting={summary.regionWaiting} regionDone={summary.regionDone} dayKey={summary.dayKey} lists={false} />
-                </CareHomeCard>
-                {provinceOn ? (
-                  <CareHomeCard dayKey={brief?.dayKey || summary.dayKey} note="خلاصه استان" loading={provinceLoad === "loading"} error={provinceLoad === "error" ? "خلاصه استان آماده نشد." : ""}>
-                    {brief ? (
-                      <SummaryBlock title="خلاصه استان" report={brief} care={brief.care} total={brief.total} regionWaiting={brief.warningDistricts} regionDone={brief.confirmedDistricts} dayKey={brief.dayKey} parts={{ class: careSummary.provinceHome.class, school: careSummary.provinceHome.school, region: careSummary.provinceHome.region }} lists={false} />
-                    ) : null}
-                  </CareHomeCard>
-                ) : null}
-              </div>
+              <CareHomeCard key={service.id} dayKey={summary.dayKey} note="خلاصه منطقه">
+                <SummaryBlock title="خلاصه منطقه" report={summary} care={summary.care} total={summary.total} regionWaiting={summary.regionWaiting} regionDone={summary.regionDone} dayKey={summary.dayKey} parts={{ class: parts.class, school: parts.school, region: parts.region }} lists={false} />
+              </CareHomeCard>
             );
           }
           if (careSummary?.cards?.length) {

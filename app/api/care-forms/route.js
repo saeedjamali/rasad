@@ -2,7 +2,6 @@ import { requireUser } from "@/lib/auth";
 import { fail, json, readJson, clientIp } from "@/lib/http";
 import { addAudit } from "@/lib/logging";
 import { editWindow, monthDayKeys, parseDayKey, tehranNow, weekDayKeys } from "@/lib/careRules";
-import { getSettings } from "@/lib/settings";
 import {
   applyDecisions,
   calendarMarks,
@@ -65,26 +64,6 @@ export async function GET(req) {
   if (scope === "trend") {
     if (role !== "director_general" && role !== "admin") return fail("دسترسی مجاز نیست", 403);
     return json(await careTrend({ academicYear: year, mode: sp.get("mode") || "week" }));
-  }
-  if (scope === "province-brief") {
-    if (role !== "district_head") return fail("دسترسی مجاز نیست", 403);
-    const parts = (await getSettings()).careHomeDistrict;
-    if (!parts?.showProvince) return fail("خلاصه استان برای رئیس اداره منطقه غیرفعال است.", 403);
-    const report = await provinceReport({ dayKey: today.dayKey, rules, academicYear: year });
-    return json({
-      parts,
-      report: {
-        dayKey: report.dayKey,
-        warningClasses: report.warningClasses,
-        confirmedClasses: report.confirmedClasses,
-        warningSchools: report.warningSchools,
-        confirmedSchools: report.confirmedSchools,
-        warningDistricts: report.warningDistricts,
-        confirmedDistricts: report.confirmedDistricts,
-        care: report.care,
-        total: report.total,
-      },
-    });
   }
   if (scope === "province") {
     if (role !== "director_general" && role !== "admin") return fail("دسترسی مجاز نیست", 403);

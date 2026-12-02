@@ -34,7 +34,8 @@ export default function SettingsPage() {
   const [allowDistrictItOrgUnits, setAllowDistrictItOrgUnits] = useState(false);
   const [allowDistrictItUsers, setAllowDistrictItUsers] = useState(false);
   const [careForm, setCareForm] = useState(DEFAULT_CARE_FORM);
-  const [careHomeDistrict, setCareHomeDistrict] = useState({ showProvince: true, class: true, school: true, region: true });
+  const [careHomeDistrict, setCareHomeDistrict] = useState({ showSummary: true, class: true, school: true, region: true });
+  const [showManagerLoginTicket, setShowManagerLoginTicket] = useState(true);
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("error");
   const [busy, setBusy] = useState(false);
@@ -78,11 +79,12 @@ export default function SettingsPage() {
     setAllowDistrictItUsers(Boolean(d.settings?.allowDistrictItUsers));
     setCareForm({ ...DEFAULT_CARE_FORM, ...(d.settings?.careForm || {}) });
     setCareHomeDistrict({
-      showProvince: d.settings?.careHomeDistrict?.showProvince !== false,
+      showSummary: d.settings?.careHomeDistrict?.showSummary !== false && d.settings?.careHomeDistrict?.showProvince !== false,
       class: d.settings?.careHomeDistrict?.class !== false,
       school: d.settings?.careHomeDistrict?.school !== false,
       region: d.settings?.careHomeDistrict?.region !== false,
     });
+    setShowManagerLoginTicket(d.settings?.showManagerLoginTicket !== false);
   }
 
   useEffect(() => {
@@ -116,6 +118,7 @@ export default function SettingsPage() {
           allowDistrictItUsers,
           careForm,
           careHomeDistrict,
+          showManagerLoginTicket,
           services,
         },
       });
@@ -335,18 +338,18 @@ export default function SettingsPage() {
         </div>
         <div className="border-t pt-4 space-y-3">
           <div>
-            <h2 className="font-bold text-sm">خلاصه استان در صفحه اصلی رئیس اداره منطقه</h2>
+            <h2 className="font-bold text-sm">خلاصه منطقه در صفحه اصلی رئیس اداره منطقه</h2>
             <p className="text-xs text-slate-500 mt-1">
-              خلاصه استان جدا از گزارش منطقه محاسبه می‌شود. اگر خاموش باشد، صفحه اصلی رئیس اداره فقط خلاصه منطقه خودش را می‌آورد. با روشن بودن، کلاس، مدرسه و منطقه را جداگانه می‌توان نشان داد یا برداشت.
+              این گزارش فقط خلاصه منطقه خود رئیس اداره است. اگر بار سرور زیاد شد، نمایش آن را خاموش کنید تا صفحه اصلی این محاسبه را انجام ندهد. کلاس، مدرسه و منطقه را جداگانه می‌توان نشان داد.
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              checked={careHomeDistrict.showProvince}
-              onChange={(e) => setCareHomeDistrict((current) => ({ ...current, showProvince: e.target.checked }))}
+              checked={careHomeDistrict.showSummary}
+              onChange={(e) => setCareHomeDistrict((current) => ({ ...current, showSummary: e.target.checked }))}
             />
-            نمایش خلاصه استان
+            نمایش خلاصه منطقه
           </label>
           <div className="grid sm:grid-cols-3 gap-2">
             {[
@@ -358,13 +361,25 @@ export default function SettingsPage() {
                 <input
                   type="checkbox"
                   checked={careHomeDistrict[key] !== false}
-                  disabled={!careHomeDistrict.showProvince}
+                  disabled={!careHomeDistrict.showSummary}
                   onChange={(e) => setCareHomeDistrict((current) => ({ ...current, [key]: e.target.checked }))}
                 />
                 {label}
               </label>
             ))}
           </div>
+        </div>
+        <div className="border-t pt-4 space-y-3">
+          <div>
+            <h2 className="font-bold text-sm">فرم عدم امکان لاگین مدیر مدرسه</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              اگر روشن باشد، در صفحه ورود و داخل سرویس فرم آماری، مدیر واحد سازمانی می‌تواند کد پرسنلی، شماره همراه و کد واحد سازمانی را برای کارشناس فناوری منطقه بفرستد.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={showManagerLoginTicket} onChange={(e) => setShowManagerLoginTicket(e.target.checked)} />
+            نمایش فرم در صفحه اصلی
+          </label>
         </div>
         <div className="border-t pt-4 space-y-3">
           <div>

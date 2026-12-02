@@ -22,6 +22,7 @@ const schema = new Schema(
     services: { type: Array, default: undefined },
     careForm: { type: Schema.Types.Mixed, default: undefined },
     careHomeDistrict: { type: Schema.Types.Mixed, default: undefined },
+    showManagerLoginTicket: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

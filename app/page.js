@@ -1,6 +1,7 @@
 import AnnouncementDates from "@/components/AnnouncementDates";
 import AnnouncementMedia from "@/components/AnnouncementMedia";
 import LoginForm from "@/components/LoginForm";
+import ManagerLoginTicketForm from "@/components/ManagerLoginTicketForm";
 import {
   announcementVisibleFilter,
   ANNOUNCEMENT_SORT,
@@ -66,7 +67,7 @@ export default async function Home() {
         />
       </header>
       <div
-        className={`max-w-5xl mx-auto px-6 pb-12 grid gap-6 items-stretch mt-8 ${
+        className={`max-w-5xl mx-auto px-6 pb-12 grid gap-6 items-start mt-8 ${
           services.length ? "md:grid-cols-2" : ""
         }`}
       >
@@ -74,9 +75,9 @@ export default async function Home() {
         {services.length ? (
           <div className="space-y-4">
             {services.map((s) => (
-              <div key={s.id} className="card p-6 self-stretch">
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <h3 className="text-base font-semibold leading-7">
+              <div key={s.id} className="card p-6">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <h3 className="min-w-0 text-base font-semibold leading-7">
                     {s.enabled !== false ? "سرویس فعال" : "سرویس"} : {s.title}
                   </h3>
                   <ServiceLamp on={s.enabled !== false} />
@@ -86,6 +87,7 @@ export default async function Home() {
                     {s.description}
                   </p>
                 ) : null}
+                {s.kind === "care" && settings.showManagerLoginTicket ? <ManagerLoginTicketForm /> : null}
               </div>
             ))}
           </div>
