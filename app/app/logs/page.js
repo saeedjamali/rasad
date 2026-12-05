@@ -8,6 +8,7 @@ import { formatLogDetails, logActionLabel } from "@/lib/logDisplay";
 import Pagination from "@/components/Pagination";
 import { PeriodBarChart, ReportSection } from "@/components/ReportVisuals";
 import VisitStatsChips from "@/components/VisitStatsChips";
+import ServerMonitor from "@/components/ServerMonitor";
 import { usePagedList } from "@/lib/usePagedList";
 
 function ActiveSessionCell({ session }) {
@@ -84,6 +85,7 @@ export default function LogsPage() {
         </div>
         {stats ? <VisitStatsChips activeUsers={stats.activeUsers} /> : null}
       </div>
+      <ServerMonitor />
       <div className="flex gap-2">
         <button className={type === "audit" ? "btn-primary" : "btn-outline"} onClick={() => switchType("audit")}>
           لاگ سیستم
