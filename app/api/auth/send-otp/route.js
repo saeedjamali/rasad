@@ -6,6 +6,7 @@ import { otpMessage, sendSms } from "@/lib/sms";
 import { resolveLoginUser } from "@/lib/loginGate";
 import { systemBlockedFor } from "@/lib/settings";
 import { MAINTENANCE_MESSAGE } from "@/lib/constants";
+import { toFaDigits } from "@/lib/dates";
 import Otp from "@/models/Otp";
 
 export async function POST(req) {
@@ -26,7 +27,8 @@ export async function POST(req) {
 
   const recent = await Otp.findOne({ mobile }).sort({ createdAt: -1 });
   if (recent && Date.now() - recent.createdAt.getTime() < 60_000) {
-    return fail("لطفاً کمی بعد دوباره تلاش کنید");
+    const seconds = Math.max(1, Math.ceil((60_000 - (Date.now() - recent.createdAt.getTime())) / 1000));
+    return fail(`ارسال مجدد کد بعد از ${toFaDigits(seconds)} ثانیه ممکن است.`);
   }
 
   const code = String(Math.floor(10000 + Math.random() * 90000));
@@ -41,12 +43,13 @@ export async function POST(req) {
   const sms = await sendSms(mobile, otpMessage(code));
   if (!sms.dev && !sms.ok) {
     await Otp.deleteMany({ mobile });
-    return fail(sms.message || "ارسال پیامک ناموفق بود. لطفاً کمی بعد دوباره تلاش کنید.");
+    return fail(sms.message || "ارسال پیامک انجام نشد. چند لحظه بعد دوباره تلاش کنید.");
   }
   return json({
     ok: true,
     expiresIn: 120,
     devCode: sms.dev ? code : undefined,
     smsOk: sms.ok,
+    mobile,
   });
 }

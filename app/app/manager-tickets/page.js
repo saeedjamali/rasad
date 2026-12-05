@@ -73,6 +73,12 @@ export default function ManagerTicketsPage() {
               <div><div className="text-xs text-slate-500">کد واحد سازمانی</div><div>{toFaDigits(item.schoolCode)}{item.schoolName ? `، ${item.schoolName}` : ""}</div></div>
               <div><div className="text-xs text-slate-500">منطقه</div><div>{toFaDigits(item.districtCode)}{item.districtName ? `، ${item.districtName}` : ""}</div></div>
             </div>
+            {item.note ? (
+              <div className="text-sm">
+                <div className="text-xs text-slate-500">توضیحات</div>
+                <p className="mt-1 whitespace-pre-wrap leading-6">{item.note}</p>
+              </div>
+            ) : null}
             {item.status === "pending" ? (
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn-primary" disabled={busyId === item._id} onClick={() => review(item._id, "approve")}>تایید و ساخت کاربر</button>

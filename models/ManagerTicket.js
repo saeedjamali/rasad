@@ -13,6 +13,7 @@ const schema = new Schema(
     status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending", index: true },
     reviewedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     smsOk: { type: Boolean, default: false },
+    note: { type: String, default: "", maxlength: 500 },
   },
   { timestamps: true }
 );

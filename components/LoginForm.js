@@ -5,6 +5,15 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { ROLE_LABELS, UNKNOWN_USER_MESSAGE } from "@/lib/constants";
 import Feedback from "@/components/Feedback";
+import { toFaDigits } from "@/lib/dates";
+
+function onlyDigits(value, max) {
+  return String(value || "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/\D/g, "")
+    .slice(0, max);
+}
 
 export default function LoginForm() {
   const router = useRouter();
@@ -56,7 +65,7 @@ export default function LoginForm() {
       setStep("otp");
       setDev(d.devCode || "");
       setMsgType("success");
-      setMsg(d.devCode ? "کد تایید آماده است" : "کد تایید به شماره همراه شما ارسال شد");
+      setMsg(`کد تایید به شماره ${toFaDigits(d.mobile || mobile)} ارسال شد`);
     } catch (err) {
       setMsgType("error");
       setMsg(err.data?.message || err.message || UNKNOWN_USER_MESSAGE);
@@ -151,12 +160,17 @@ export default function LoginForm() {
 
       {step === "mobile" && method === "otp" && (
         <form onSubmit={sendOtp} className="space-y-3">
-          <label className="label">شماره همراه</label>
+          <div className="flex items-center justify-between gap-2 text-sm text-slate-600">
+            <label>شماره همراه</label>
+            <span className="text-xs text-slate-500">{toFaDigits(mobile.length)} از {toFaDigits(11)}</span>
+          </div>
           <input
             className="input"
             value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
+            onChange={(e) => setMobile(onlyDigits(e.target.value, 11))}
             placeholder="09xxxxxxxxx"
+            inputMode="numeric"
+            maxLength={11}
             dir="ltr"
           />
           <button className="btn-primary w-full" disabled={busy}>
@@ -168,12 +182,17 @@ export default function LoginForm() {
 
       {step === "mobile" && method === "password" && passwordLogin && (
         <form onSubmit={loginWithPassword} className="space-y-3">
-          <label className="label">شماره همراه</label>
+          <div className="flex items-center justify-between gap-2 text-sm text-slate-600">
+            <label>شماره همراه</label>
+            <span className="text-xs text-slate-500">{toFaDigits(mobile.length)} از {toFaDigits(11)}</span>
+          </div>
           <input
             className="input"
             value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
+            onChange={(e) => setMobile(onlyDigits(e.target.value, 11))}
             placeholder="09xxxxxxxxx"
+            inputMode="numeric"
+            maxLength={11}
             dir="ltr"
           />
           <label className="label">رمز عبور</label>
@@ -194,11 +213,15 @@ export default function LoginForm() {
 
       {step === "otp" && (
         <form onSubmit={verify} className="space-y-3">
-          <label className="label">کد پیامکی</label>
+          <div className="flex items-center justify-between gap-2 text-sm text-slate-600">
+            <label>کد پیامکی</label>
+            <span className="text-xs text-slate-500">{toFaDigits(code.length)} از {toFaDigits(5)}</span>
+          </div>
           <input
             className="input text-center tracking-widest"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => setCode(onlyDigits(e.target.value, 5))}
+            inputMode="numeric"
             maxLength={5}
             dir="ltr"
           />

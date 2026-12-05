@@ -8,6 +8,7 @@ export default function ManagerLoginTicketForm() {
   const [personnelCode, setPersonnelCode] = useState("");
   const [mobile, setMobile] = useState("");
   const [schoolCode, setSchoolCode] = useState("");
+  const [note, setNote] = useState("");
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("error");
@@ -18,10 +19,11 @@ export default function ManagerLoginTicketForm() {
     setBusy(true);
     setMsg("");
     try {
-      await api("/api/manager-tickets", { method: "POST", body: { personnelCode, mobile, schoolCode } });
+      await api("/api/manager-tickets", { method: "POST", body: { personnelCode, mobile, schoolCode, note } });
       setPersonnelCode("");
       setMobile("");
       setSchoolCode("");
+      setNote("");
       setMsgType("success");
       setMsg("درخواست شما برای کارشناس فناوری منطقه ثبت شد. نتیجه از طریق پیامک به همین شماره همراه اطلاع داده می‌شود.");
     } catch (err) {
@@ -54,6 +56,10 @@ export default function ManagerLoginTicketForm() {
           <label className="block text-sm text-slate-700">
             <span className="mb-1 block">کد واحد سازمانی</span>
             <input className="input" dir="ltr" inputMode="numeric" value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} required />
+          </label>
+          <label className="block text-sm text-slate-700">
+            <span className="mb-1 block">توضیحات (اختیاری)</span>
+            <textarea className="input min-h-24" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
           </label>
           <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? "در حال ارسال" : "ارسال به کارشناس فناوری منطقه"}</button>
           <Feedback message={msg} type={msgType} />
