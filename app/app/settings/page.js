@@ -1,10 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import Feedback from "@/components/Feedback";
 import { REQUEST_EXCEL_ROLES, REQUEST_STATUS_EDIT_ROLES, ROLE_LABELS, SYSTEM_ACCESS_ROLES } from "@/lib/constants";
-import { CARE_MEASURES, DEFAULT_CARE_FORM } from "@/lib/careRules";
+import { toFaDigits } from "@/lib/dates";
+import { CARE_MEASURES, DEFAULT_CARE_FORM, DISTRICT_BASES, SCHOOL_BASES, isFriday, parseDayKey, shiftDayKey, tehranNow, weekdayIndex, weekdayLabels, weekdayName } from "@/lib/careRules";
+
+function HolidayWeek({ value, closedDays, onPick }) {
+  const [anchor, setAnchor] = useState(() => tehranNow().dayKey);
+  useEffect(() => {
+    const parsed = parseDayKey(value);
+    if (parsed) setAnchor(parsed.dayKey);
+  }, [value]);
+  const days = useMemo(() => {
+    const index = weekdayIndex(anchor);
+    return Array.from({ length: 7 }, (_, i) => shiftDayKey(anchor, i - index));
+  }, [anchor]);
+  const labels = weekdayLabels();
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs text-slate-600">
+          هفته {toFaDigits(days[0]?.slice(8))} تا {toFaDigits(days[6]?.slice(8))}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className="btn-outline" onClick={() => setAnchor(shiftDayKey(anchor, -7))}>هفته قبل</button>
+          <button type="button" className="btn-outline" onClick={() => setAnchor(tehranNow().dayKey)}>هفته جاری</button>
+          <button type="button" className="btn-outline" onClick={() => setAnchor(shiftDayKey(anchor, 7))}>هفته بعد</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-2 text-center text-xs text-slate-500">
+        {labels.map((label) => <div key={label}>{label}</div>)}
+      </div>
+      <div className="grid grid-cols-7 gap-2">
+        {days.map((day) => {
+          const selected = day === value;
+          const friday = isFriday(day);
+          const marked = (closedDays || []).some((token) => String(token).startsWith(`${day}|`));
+          const tone = selected
+            ? "border-emerald-600 bg-emerald-50 font-bold"
+            : friday
+              ? "border-violet-300 bg-violet-50 text-violet-900"
+              : marked
+                ? "border-violet-500 bg-violet-100 font-bold text-violet-950"
+                : "border-slate-200 bg-white";
+          return (
+            <button key={day} type="button" onClick={() => onPick(day)} className={`rounded-xl border p-2 text-sm ${tone}`}>
+              <div className="text-[11px] leading-4">{weekdayName(day)}</div>
+              <div>{toFaDigits(day.slice(8))}</div>
+              {friday ? <div className="text-[10px] text-violet-800">جمعه</div> : null}
+              {marked ? <div className="text-[10px] text-violet-800">ثبت شده</div> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function thresholdFields(form, setForm, prefix, unit) {
+  return (
+    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+      <label className="text-xs text-slate-500">واحد هشدار
+        <select className="input mt-1" value={form[`${prefix}Measure`] || "percent"} onChange={(e) => setForm({ ...form, [`${prefix}Measure`]: e.target.value })}>
+          {CARE_MEASURES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
+      <label className="text-xs text-slate-500">تعداد هشدار ({unit})
+        <input className="input mt-1" type="number" min="0" value={form[`${prefix}WarningCount`] ?? 0} onChange={(e) => setForm({ ...form, [`${prefix}WarningCount`]: e.target.value })} />
+      </label>
+      <label className="text-xs text-slate-500">درصد هشدار
+        <input className="input mt-1" type="number" min="0" value={form[`${prefix}WarningPercent`] ?? 0} onChange={(e) => setForm({ ...form, [`${prefix}WarningPercent`]: e.target.value })} />
+      </label>
+      <label className="text-xs text-slate-500">درصد اخطار
+        <input className="input mt-1" type="number" min="0" value={form[`${prefix}AlertPercent`] ?? 0} onChange={(e) => setForm({ ...form, [`${prefix}AlertPercent`]: e.target.value })} />
+      </label>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const [allowNewRequestAfterFinal, setAllowNewRequestAfterFinal] = useState(false);
@@ -34,6 +108,8 @@ export default function SettingsPage() {
   const [allowDistrictItOrgUnits, setAllowDistrictItOrgUnits] = useState(false);
   const [allowDistrictItUsers, setAllowDistrictItUsers] = useState(false);
   const [careForm, setCareForm] = useState(DEFAULT_CARE_FORM);
+  const [holidayDay, setHolidayDay] = useState("");
+  const [holidayShift, setHolidayShift] = useState("both");
   const [careHomeDistrict, setCareHomeDistrict] = useState({ showSummary: true, class: true, school: true, region: true });
   const [showManagerLoginTicket, setShowManagerLoginTicket] = useState(true);
   const [msg, setMsg] = useState("");
@@ -310,31 +386,99 @@ export default function SettingsPage() {
               <input className="input mt-1" value={careForm.afternoonDeadline} onChange={(e) => setCareForm({ ...careForm, afternoonDeadline: e.target.value })} placeholder="14:00" />
             </label>
           </div>
-          {[
-            ["class", "هر کلاس"],
-            ["school", "هر مدرسه"],
-            ["district", "هر منطقه"],
-          ].map(([key, title]) => (
-            <div key={key} className="rounded-xl border border-slate-200 p-3 space-y-2">
-              <div className="text-sm font-medium">{title}</div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                <label className="text-xs text-slate-500">واحد هشدار
-                  <select className="input mt-1" value={careForm[`${key}Measure`]} onChange={(e) => setCareForm({ ...careForm, [`${key}Measure`]: e.target.value })}>
-                    {CARE_MEASURES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-                  </select>
-                </label>
-                <label className="text-xs text-slate-500">تعداد هشدار
-                  <input className="input mt-1" type="number" min="0" value={careForm[`${key}WarningCount`]} onChange={(e) => setCareForm({ ...careForm, [`${key}WarningCount`]: e.target.value })} />
-                </label>
-                <label className="text-xs text-slate-500">درصد هشدار
-                  <input className="input mt-1" type="number" min="0" value={careForm[`${key}WarningPercent`]} onChange={(e) => setCareForm({ ...careForm, [`${key}WarningPercent`]: e.target.value })} />
-                </label>
-                <label className="text-xs text-slate-500">درصد اخطار
-                  <input className="input mt-1" type="number" min="0" value={careForm[`${key}AlertPercent`]} onChange={(e) => setCareForm({ ...careForm, [`${key}AlertPercent`]: e.target.value })} />
-                </label>
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <div className="text-sm font-medium">هر کلاس</div>
+            <p className="text-xs text-slate-500">مشمولیت کلاس فقط بر اساس تعداد دانش‌آموز نیازمند مراقبت است.</p>
+            {thresholdFields(careForm, setCareForm, "class", "دانش‌آموز")}
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <div className="text-sm font-medium">هر مدرسه</div>
+            <p className="text-xs text-slate-500">مبنا می‌تواند دانش‌آموز، کلاس مشمول تعطیلی، یا هر کدام که زودتر به آستانه برسد باشد. مثلاً ۳۰ درصد کلاس‌ها یا ۳ کلاس.</p>
+            <label className="text-xs text-slate-500 block max-w-xs">مبنای محاسبه
+              <select className="input mt-1" value={careForm.schoolBasis || "students"} onChange={(e) => setCareForm({ ...careForm, schoolBasis: e.target.value })}>
+                {SCHOOL_BASES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+            </label>
+            {careForm.schoolBasis === "classes" ? thresholdFields(careForm, setCareForm, "school", "کلاس") : careForm.schoolBasis === "both" ? (
+              <div className="space-y-3">
+                <div>
+                  <div className="mb-1 text-xs font-medium">دانش‌آموز</div>
+                  {thresholdFields(careForm, setCareForm, "school", "دانش‌آموز")}
+                </div>
+                <div>
+                  <div className="mb-1 text-xs font-medium">کلاس مشمول تعطیلی</div>
+                  {thresholdFields(careForm, setCareForm, "schoolClass", "کلاس")}
+                </div>
               </div>
+            ) : thresholdFields(careForm, setCareForm, "school", "دانش‌آموز")}
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <div className="text-sm font-medium">هر منطقه</div>
+            <p className="text-xs text-slate-500">علاوه بر دانش‌آموز، می‌توان مشمولیت منطقه را با تعداد یا درصد مدرسه‌های مشمول تعطیلی هم سنجید.</p>
+            <label className="text-xs text-slate-500 block max-w-xs">مبنای محاسبه
+              <select className="input mt-1" value={careForm.districtBasis || "students"} onChange={(e) => setCareForm({ ...careForm, districtBasis: e.target.value })}>
+                {DISTRICT_BASES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+            </label>
+            {careForm.districtBasis === "schools" ? thresholdFields(careForm, setCareForm, "district", "مدرسه") : careForm.districtBasis === "both" ? (
+              <div className="space-y-3">
+                <div>
+                  <div className="mb-1 text-xs font-medium">دانش‌آموز</div>
+                  {thresholdFields(careForm, setCareForm, "district", "دانش‌آموز")}
+                </div>
+                <div>
+                  <div className="mb-1 text-xs font-medium">مدرسه مشمول تعطیلی</div>
+                  {thresholdFields(careForm, setCareForm, "districtSchool", "مدرسه")}
+                </div>
+              </div>
+            ) : thresholdFields(careForm, setCareForm, "district", "دانش‌آموز")}
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <div className="text-sm font-medium">روزهای تعطیل رسمی</div>
+            <p className="text-xs text-slate-500">جمعه‌ها همیشه تعطیل است و نیازی به ثبت فرم ندارد. برای بقیه روزها، روز را از تقویم هفته انتخاب کنید و نوبت را مشخص کنید تا مدیر واحد سازمانی در آن نوبت فرم ثبت نکند.</p>
+            <HolidayWeek value={holidayDay} closedDays={careForm.closedDays} onPick={setHolidayDay} />
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-xs text-slate-500">تاریخ
+                <input className="input mt-1" dir="ltr" placeholder="1405-09-15" value={holidayDay} onChange={(e) => setHolidayDay(e.target.value)} />
+              </label>
+              <label className="text-xs text-slate-500">نوبت
+                <select className="input mt-1" value={holidayShift} onChange={(e) => setHolidayShift(e.target.value)}>
+                  <option value="both">صبح و عصر</option>
+                  <option value="morning">صبح</option>
+                  <option value="afternoon">عصر</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => {
+                  const day = holidayDay.trim().replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+                  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+                  const token = `${day}|${holidayShift}`;
+                  setCareForm((current) => ({
+                    ...current,
+                    closedDays: (current.closedDays || []).includes(token) ? current.closedDays : [...(current.closedDays || []), token].sort(),
+                  }));
+                  setHolidayDay("");
+                }}
+              >
+                افزودن روز تعطیل
+              </button>
             </div>
-          ))}
+            <div className="flex flex-wrap gap-2">
+              {(careForm.closedDays || []).map((token) => {
+                const [day, shift] = String(token).split("|");
+                const shiftLabel = shift === "morning" ? "صبح" : shift === "afternoon" ? "عصر" : "صبح و عصر";
+                return (
+                  <span key={token} className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3 py-1 text-xs text-violet-950">
+                    {day} · {shiftLabel}
+                    <button type="button" className="text-red-700" onClick={() => setCareForm((current) => ({ ...current, closedDays: (current.closedDays || []).filter((item) => item !== token) }))}>حذف</button>
+                  </span>
+                );
+              })}
+              {!(careForm.closedDays || []).length ? <span className="text-xs text-slate-500">روز تعطیل دیگری ثبت نشده است.</span> : null}
+            </div>
+          </div>
         </div>
         <div className="border-t pt-4 space-y-3">
           <div>

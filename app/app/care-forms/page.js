@@ -16,11 +16,25 @@ function fa(value) {
   return toFaDigits(value ?? "—");
 }
 
+function shiftText(shifts) {
+  const morning = (shifts || []).includes("morning");
+  const afternoon = (shifts || []).includes("afternoon");
+  if (morning && afternoon) return "صبح و عصر";
+  if (morning) return "صبح";
+  if (afternoon) return "عصر";
+  return "";
+}
+
 function defaultShift() {
   return tehranNow().hour < 12 ? "morning" : "afternoon";
 }
 
 function districtTone(district, rules) {
+  if ((rules?.districtBasis || "students") !== "students") {
+    if (district?.alert) return "alert";
+    if (district?.warning) return "warning";
+    return "calm";
+  }
   const percent = Number(district?.percent) || 0;
   const warnAt = Number(rules?.districtWarningPercent) || 0;
   const alertAt = Number(rules?.districtAlertPercent) || 0;
@@ -227,6 +241,7 @@ function ManagerView({ schools, onError, onClear }) {
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           ثبت و ویرایش فقط برای امروز و تا پایان مهلت همان نوبت ممکن است.
           نوبت صبح تا ساعت {fa(calendar?.rules?.morningDeadline || "10:00")} و نوبت عصر تا ساعت {fa(calendar?.rules?.afternoonDeadline || "14:00")}.
+          جمعه و نوبت‌هایی که مدیر سیستم تعطیل رسمی اعلام کرده نیاز به ثبت ندارند.
           {calendar?.openDay ? " روز قابل ثبت در تقویم پررنگ شده است." : " مهلت ثبت امروز به پایان رسیده است."}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -251,11 +266,22 @@ function ManagerView({ schools, onError, onClear }) {
             const mark = calendar?.marks?.[key] || {};
             const active = key === dayKey;
             const open = key === calendar?.openDay;
+            const holidayShifts = mark.holidayShifts || [];
+            const confirmedShifts = mark.confirmedShifts || [];
+            const tone = holidayShifts.length
+              ? "border-violet-500 bg-violet-100 font-bold text-violet-950"
+              : confirmedShifts.length
+              ? "border-rose-500 bg-rose-100 font-bold text-rose-950"
+              : open
+              ? "border-teal-700 bg-teal-50 font-bold"
+              : "border-slate-200 font-normal text-slate-500";
             return (
-              <button key={key} type="button" onClick={() => { setDayKey(key); setShift(defaultShift()); setForm(null); setSavedNote(""); }} className={`rounded-xl border p-2 text-sm ${open ? "border-teal-700 bg-teal-50 font-bold" : "border-slate-200 font-normal text-slate-500"} ${active ? "ring-2 ring-teal-600" : ""}`}>
+              <button key={key} type="button" onClick={() => { setDayKey(key); setShift(defaultShift()); setForm(null); setSavedNote(""); }} className={`rounded-xl border p-2 text-sm ${tone} ${active ? "ring-2 ring-teal-600" : ""}`}>
                 <div className="text-[11px] leading-4">{weekdayName(key)}</div>
                 <div>{fa(key.slice(8))}</div>
                 {open ? <div className="text-[10px] text-teal-800">قابل ثبت</div> : null}
+                {holidayShifts.length ? <div className="text-[10px] text-violet-800">تعطیل {shiftText(holidayShifts)}</div> : null}
+                {confirmedShifts.length ? <div className="text-[10px] text-rose-800">تایید تعطیلی {shiftText(confirmedShifts)}</div> : null}
                 <div className="mt-1 flex justify-center gap-1">
                   {mark.saved ? <span className="h-1.5 w-1.5 rounded-full bg-teal-600" /> : null}
                   {mark.warning ? <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> : null}
@@ -271,7 +297,11 @@ function ManagerView({ schools, onError, onClear }) {
         <div className="card p-4 space-y-3">
           <div className="font-medium">{fa(formatDayTitle(dayKey))}</div>
           {dayKey !== calendar?.openDay ? (
-            <p className="text-sm text-amber-800">این روز قابل ثبت نیست. مدیر فقط در روز جاری و تا ساعت مهلت هر نوبت می‌تواند اطلاعات را ثبت یا ویرایش کند.</p>
+            <p className="text-sm text-amber-800">
+              {(calendar?.marks?.[dayKey]?.holidayShifts || []).length
+                ? "این روز یا یکی از نوبت‌های آن تعطیل است و برای نوبت تعطیل نیازی به ثبت فرم نیست."
+                : "این روز قابل ثبت نیست. مدیر فقط در روز جاری و تا ساعت مهلت هر نوبت می‌تواند اطلاعات را ثبت یا ویرایش کند."}
+            </p>
           ) : null}
           <div className="rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm font-medium text-amber-950">
             نوبت انتخاب‌شده: {shift === "afternoon" ? "عصر" : "صبح"}. قبل از ساعت ۱۲ نوبت صبح و از ساعت ۱۲ به بعد نوبت عصر پیشنهاد می‌شود. پیش از ثبت، نوبت را بررسی کنید.
@@ -285,7 +315,12 @@ function ManagerView({ schools, onError, onClear }) {
             <>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{form.profile?.schoolName || currentUnit?.schoolName} ({fa(form.profile?.schoolCode || schoolCode)})</span>
-                <span className="text-slate-500">{fa(schoolStats?.care)} از {fa(schoolStats?.total)} دانش‌آموز، {pct(schoolStats?.percent)}٪</span>
+                <span className="text-slate-500">
+                  {schoolStats?.basis === "classes"
+                    ? `${fa(schoolStats?.care)} از ${fa(schoolStats?.total)} کلاس، ${pct(schoolStats?.percent)}٪`
+                    : `${fa(schoolStats?.care)} از ${fa(schoolStats?.total)} دانش‌آموز، ${pct(schoolStats?.percent)}٪`}
+                  {schoolStats?.basis === "both" ? ` · ${fa(schoolStats?.classCare)} از ${fa(schoolStats?.classTotal)} کلاس، ${pct(schoolStats?.classPercent)}٪` : ""}
+                </span>
               </div>
               <p className={`text-sm font-medium ${schoolEligible ? "text-red-700" : "text-slate-600"}`}>
                 {schoolStats?.decision?.action === "confirm"
@@ -500,7 +535,7 @@ function ReviewTable({ report, selected, setSelected, allowClass, showStats = tr
                     <button key={school.schoolCode} type="button" onClick={() => toggleSchool(school.schoolCode)} className={`rounded-xl border-2 p-2 text-right ${schoolSurface(school)} ${active ? "ring-2 ring-slate-700" : ""}`}>
                       <div className="truncate text-xs font-bold">{school.schoolName || fa(school.schoolCode)}</div>
                       <div className="mt-1 text-sm font-bold">{pct(school.percent)}٪</div>
-                      <div className="mt-1 text-[11px] text-slate-600">{fa(school.care)} از {fa(school.total)}</div>
+                      <div className="mt-1 text-[11px] text-slate-600">{fa(school.care)} از {fa(school.total)} {school.basis === "classes" ? "کلاس" : "دانش‌آموز"}</div>
                     </button>
                   );
                 }
@@ -510,7 +545,7 @@ function ReviewTable({ report, selected, setSelected, allowClass, showStats = tr
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="font-medium">{school.schoolName ? `${school.schoolName} (${fa(school.schoolCode)})` : fa(school.schoolCode)}</div>
                         <Badge item={school} scope="school" />
-                        <span className="text-xs text-slate-500">{fa(school.care)} از {fa(school.total)}، {pct(school.percent)}٪</span>
+                        <span className="text-xs text-slate-500">{fa(school.care)} از {fa(school.total)} {school.basis === "classes" ? "کلاس" : "دانش‌آموز"}، {pct(school.percent)}٪</span>
                         <span className="text-xs text-slate-400">{expanded ? "بستن" : "جزئیات"}</span>
                       </div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-white/80" dir="ltr">
@@ -649,10 +684,28 @@ function ClosureCalendar({ anchorDay, slots, onChange, audience = "district", ch
   );
 }
 
-function limitText(measure, count, percent) {
-  if (measure === "count") return `${fa(count)} نفر`;
-  if (measure === "both") return `${fa(count)} نفر یا ${fa(percent)}٪`;
+function limitText(measure, count, percent, unit = "نفر") {
+  if (measure === "count") return `${fa(count)} ${unit}`;
+  if (measure === "both") return `${fa(count)} ${unit} یا ${fa(percent)}٪`;
   return `${fa(percent)}٪`;
+}
+
+function thresholdLine(rules, key) {
+  if (key === "school") {
+    const basis = rules?.schoolBasis || "students";
+    if (basis === "classes") return limitText(rules?.schoolMeasure, rules?.schoolWarningCount, rules?.schoolWarningPercent, "کلاس");
+    if (basis === "both") {
+      return `${limitText(rules?.schoolMeasure, rules?.schoolWarningCount, rules?.schoolWarningPercent, "دانش‌آموز")} یا ${limitText(rules?.schoolClassMeasure, rules?.schoolClassWarningCount, rules?.schoolClassWarningPercent, "کلاس")}`;
+    }
+  }
+  if (key === "district") {
+    const basis = rules?.districtBasis || "students";
+    if (basis === "schools") return limitText(rules?.districtMeasure, rules?.districtWarningCount, rules?.districtWarningPercent, "مدرسه");
+    if (basis === "both") {
+      return `${limitText(rules?.districtMeasure, rules?.districtWarningCount, rules?.districtWarningPercent, "دانش‌آموز")} یا ${limitText(rules?.districtSchoolMeasure, rules?.districtSchoolWarningCount, rules?.districtSchoolWarningPercent, "مدرسه")}`;
+    }
+  }
+  return limitText(rules?.[`${key}Measure`], rules?.[`${key}WarningCount`], rules?.[`${key}WarningPercent`], key === "class" ? "دانش‌آموز" : "نفر");
 }
 
 function ThresholdGuide({ rules }) {
@@ -665,7 +718,7 @@ function ThresholdGuide({ rules }) {
     <div className="flex flex-wrap gap-1.5 text-[11px]">
       {rows.map(([title, key]) => (
         <span key={key} className="rounded-lg border border-slate-200 bg-white px-2 py-1">
-          <b>{title}:</b> مشمول تعطیلی از {limitText(rules?.[`${key}Measure`], rules?.[`${key}WarningCount`], rules?.[`${key}WarningPercent`])}
+          <b>{title}:</b> مشمول تعطیلی از {thresholdLine(rules, key)}
           {" · "}اخطار از {fa(rules?.[`${key}AlertPercent`])}٪
         </span>
       ))}
@@ -683,7 +736,8 @@ function pairWidth(value, sibling) {
 
 function DistrictGraphic({ item, rules }) {
   const tone = DISTRICT_TONE[districtTone(item.district, rules)];
-  const percent = Math.min(100, Number(item.district.percent) || 0);
+  const schoolBasis = item.district?.basis === "schools";
+  const percent = Math.min(100, Number(schoolBasis ? item.district.eligibilityPercent : item.district.percent) || 0);
   const warnAt = Math.min(100, Number(rules?.districtWarningPercent) || 0);
   const alertAt = Math.min(100, Number(rules?.districtAlertPercent) || 0);
   const meters = [
@@ -695,8 +749,13 @@ function DistrictGraphic({ item, rules }) {
   return (
     <div className="grid gap-3 lg:grid-cols-[220px_1fr]">
       <div className={`rounded-2xl border-2 p-3 ${tone.box}`}>
-        <div className={`text-3xl font-bold ${tone.title}`}>{pct(item.district.percent)}٪</div>
-        <div className="mt-1 text-xs">{fa(item.district.care)} دانش‌آموز نیازمند مراقبت از {fa(item.district.total)}</div>
+        <div className={`text-3xl font-bold ${tone.title}`}>{pct(schoolBasis ? item.district.eligibilityPercent : item.district.percent)}٪</div>
+        <div className="mt-1 text-xs">
+          {schoolBasis
+            ? `${fa(item.district.eligibilityCare)} مدرسه مشمول از ${fa(item.district.eligibilityTotal)}`
+            : `${fa(item.district.care)} دانش‌آموز نیازمند مراقبت از ${fa(item.district.total)}`}
+          {item.district?.basis === "both" ? ` · ${fa(item.district.eligibilityCare)} از ${fa(item.district.eligibilityTotal)} مدرسه` : ""}
+        </div>
         <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-white/80" dir="ltr">
           <div className={`h-full ${tone.box.includes("red") ? "bg-red-600" : tone.box.includes("amber") ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${percent}%` }} />
           {warnAt ? <span className="absolute top-0 h-full w-0.5 bg-amber-700" style={{ left: `${warnAt}%` }} /> : null}
@@ -1141,8 +1200,8 @@ function ProvinceView({ onError }) {
               <button key={item.districtCode} type="button" onClick={() => setOpen(active ? "" : item.districtCode)} className={`rounded-xl border-2 text-right ${tone.box} ${active ? "ring-2 ring-slate-700" : ""} ${tileSize === "small" ? "p-2" : "p-3"}`}>
                 <div className={`font-bold leading-5 ${tone.title} ${tileSize === "small" ? "text-xs" : "text-sm"}`}>منطقه {fa(item.districtCode)}</div>
                 {tileSize === "large" ? <div className="text-xs mt-1">{item.schools?.[0]?.districtName || ""}</div> : null}
-                <div className={`font-bold ${tone.title} ${tileSize === "small" ? "text-sm mt-1" : "text-lg mt-2"}`}>{pct(item.district.percent)}٪</div>
-                {tileSize === "large" ? <div className="text-xs mt-1">{fa(item.district.care)} دانش‌آموز نیازمند مراقبت از {fa(item.district.total)}</div> : null}
+                <div className={`font-bold ${tone.title} ${tileSize === "small" ? "text-sm mt-1" : "text-lg mt-2"}`}>{pct(item.district.basis === "schools" ? item.district.eligibilityPercent : item.district.percent)}٪</div>
+                {tileSize === "large" ? <div className="text-xs mt-1">{item.district.basis === "schools" ? `${fa(item.district.eligibilityCare)} مدرسه مشمول از ${fa(item.district.eligibilityTotal)}` : `${fa(item.district.care)} دانش‌آموز نیازمند مراقبت از ${fa(item.district.total)}${item.district.basis === "both" ? ` · ${fa(item.district.eligibilityCare)} از ${fa(item.district.eligibilityTotal)} مدرسه` : ""}`}</div> : null}
                 {tileSize === "large" ? <div className="text-xs mt-2">{item.district.decision?.action === "confirm" ? "منطقه تعطیل (تایید استان)" : item.district.warning ? "منطقه مشمول تعطیلی (فاقد تایید استان)" : tone.label}</div> : null}
               </button>
             );
