@@ -267,10 +267,11 @@ function ManagerView({ schools, onError, onClear }) {
             const active = key === dayKey;
             const open = key === calendar?.openDay;
             const holidayShifts = mark.holidayShifts || [];
-            const confirmedShifts = mark.confirmedShifts || [];
+            const schoolClosed = mark.schoolClosedShifts || [];
+            const classClosed = mark.classClosedShifts || [];
             const tone = holidayShifts.length
               ? "border-violet-500 bg-violet-100 font-bold text-violet-950"
-              : confirmedShifts.length
+              : schoolClosed.length
               ? "border-rose-500 bg-rose-100 font-bold text-rose-950"
               : open
               ? "border-teal-700 bg-teal-50 font-bold"
@@ -279,9 +280,10 @@ function ManagerView({ schools, onError, onClear }) {
               <button key={key} type="button" onClick={() => { setDayKey(key); setShift(defaultShift()); setForm(null); setSavedNote(""); }} className={`rounded-xl border p-2 text-sm ${tone} ${active ? "ring-2 ring-teal-600" : ""}`}>
                 <div className="text-[11px] leading-4">{weekdayName(key)}</div>
                 <div>{fa(key.slice(8))}</div>
-                {open ? <div className="text-[10px] text-teal-800">قابل ثبت</div> : null}
+                {open && !schoolClosed.length ? <div className="text-[10px] text-teal-800">قابل ثبت</div> : null}
                 {holidayShifts.length ? <div className="text-[10px] text-violet-800">تعطیل {shiftText(holidayShifts)}</div> : null}
-                {confirmedShifts.length ? <div className="text-[10px] text-rose-800">تایید تعطیلی {shiftText(confirmedShifts)}</div> : null}
+                {schoolClosed.length ? <div className="text-[10px] text-rose-800">تعطیل تاییدشده {shiftText(schoolClosed)}</div> : null}
+                {!schoolClosed.length && classClosed.length ? <div className="text-[10px] text-rose-800">برخی کلاس‌ها تعطیل {shiftText(classClosed)}</div> : null}
                 <div className="mt-1 flex justify-center gap-1">
                   {mark.saved ? <span className="h-1.5 w-1.5 rounded-full bg-teal-600" /> : null}
                   {mark.warning ? <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> : null}
@@ -359,14 +361,14 @@ function ManagerView({ schools, onError, onClear }) {
                         <td className="p-2">{fa(row.girlCount)}</td>
                         <td className="p-2">{fa(row.boyCount)}</td>
                         <td className="p-2">
-                          <input className="input w-24" type="number" min="0" max={Number(row.girlCount || 0) + Number(row.boyCount || 0)} disabled={!form.editable} value={row.careCount} onChange={(e) => {
+                          <input className="input w-24" type="number" min="0" max={Number(row.girlCount || 0) + Number(row.boyCount || 0)} disabled={!form.editable || row.spanClosed} value={row.careCount} onChange={(e) => {
                             const total = Number(row.girlCount || 0) + Number(row.boyCount || 0);
                             const raw = String(e.target.value || "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
                             const careCount = raw.trim() === "" ? "" : String(Math.min(total, Math.max(0, Math.floor(Number(raw) || 0))));
                             setForm({ ...form, rows: form.rows.map((item) => (item.grade === row.grade && item.classTitle === row.classTitle && item.major === row.major) ? { ...item, careCount } : item) });
                           }} />
                         </td>
-                        <td className={`p-2 ${row.decision?.action === "confirm" ? "font-bold text-teal-900" : ""}`}><Badge item={row} schoolWarning={schoolEligible} />{closedText(row) ? <div className="mt-1">{closedText(row)}</div> : null}</td>
+                        <td className={`p-2 ${row.decision?.action === "confirm" ? "font-bold text-teal-900" : ""}`}><Badge item={row} schoolWarning={schoolEligible} />{row.spanClosed ? <div className="mt-1 text-rose-800">در بازه تعطیلی تاییدشده؛ نیاز به ثبت نیست.</div> : null}{closedText(row) ? <div className="mt-1">{closedText(row)}</div> : null}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -420,13 +422,14 @@ function SchoolDetail({ school, selected, setSelected, allowClass }) {
           <div className="text-sm flex flex-wrap items-center gap-2">
             <span>{item.shift === "afternoon" ? "عصر" : "صبح"}</span>
             <Badge item={item.school} scope="school" />
-            {allowClass && (item.school.warning || item.school.decision?.action === "confirm") ? (
+            {allowClass && !item.spanClosed && (item.school.warning || item.school.decision?.action === "confirm") ? (
               <label className="text-xs flex items-center gap-1">
                 <input type="checkbox" checked={selected.includes(selSchool(item.shift, school.schoolCode))} onChange={() => setSelected(toggle(selected, selSchool(item.shift, school.schoolCode)))} />
                 تایید مدرسه
               </label>
             ) : null}
             {closedText(item.school) ? <span className="text-xs text-slate-500">{closedText(item.school)}</span> : null}
+            {item.spanClosed ? <span className="text-xs text-rose-800">این نوبت در بازه تعطیلی تاییدشده است و نیازی به ثبت فرم نیست.</span> : null}
           </div>
           {gradesOf(item.rows).map(([grade, rows]) => (
             <div key={grade} className="space-y-1">
@@ -436,7 +439,7 @@ function SchoolDetail({ school, selected, setSelected, allowClass }) {
                   <tbody>
                     {rows.map((row) => (
                       <tr key={`${item.shift}|${row.grade}|${row.classTitle}|${row.major}`} className="border-t">
-                        <td className="p-2">{allowClass && (row.warning || row.decision?.action === "confirm") ? <input type="checkbox" checked={selected.includes(selClass(item.shift, school.schoolCode, row))} onChange={() => setSelected(toggle(selected, selClass(item.shift, school.schoolCode, row)))} /> : null}</td>
+                        <td className="p-2">{allowClass && !row.spanClosed && (row.warning || row.decision?.action === "confirm") ? <input type="checkbox" checked={selected.includes(selClass(item.shift, school.schoolCode, row))} onChange={() => setSelected(toggle(selected, selClass(item.shift, school.schoolCode, row)))} /> : null}</td>
                         <td className="p-2">{row.classTitle || "—"}{row.major ? ` / ${row.major}` : ""}</td>
                         <td className="p-2">{fa(row.care)} از {fa(row.total)} ({pct(row.percent)}٪)</td>
                         <td className="p-2"><Badge item={row} schoolWarning={Boolean(item.school.warning)} />{closedText(row) ? <div className="text-xs text-slate-500">{closedText(row)}</div> : null}</td>
@@ -609,7 +612,7 @@ function CareFlow({ role }) {
   );
 }
 
-function ClosureCalendar({ anchorDay, slots, onChange, audience = "district", children }) {
+function ClosureCalendar({ anchorDay, slots, onChange, audience = "district", rules, children }) {
   const [month, setMonth] = useState("");
   useEffect(() => {
     if (anchorDay) setMonth(anchorDay.slice(0, 7));
@@ -643,6 +646,7 @@ function ClosureCalendar({ anchorDay, slots, onChange, audience = "district", ch
         <li>برای هر روز، نوبت صبح، عصر، یا صبح و عصر را جدا مشخص کنید.</li>
         <li>تایید و لغو فقط همان نوبت‌های انتخاب‌شده را شامل می‌شود.</li>
         <li>روزهای گذشته قابل انتخاب نیستند.</li>
+        {!forProvince ? <li>بعد از تایید، کلاس {fa(rules?.classClosureDays || 0)} روز، مدرسه {fa(rules?.schoolClosureDays || 0)} روز و منطقه {fa(rules?.districtClosureDays || 0)} روزِ بعد تعطیل می‌ماند. جمعه و تعطیل رسمی هم در این تعداد حساب می‌شود و در آن روزها برای همان کلاس یا مدرسه نیازی به ثبت اطلاعات نیست.</li> : null}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm">{jy && jm ? fa(monthLabel(jy, jm)) : ""}</div>
@@ -938,7 +942,7 @@ function DistrictView({ onError }) {
           {closedText(report.district) ? <span>{closedText(report.district)}</span> : null}
         </div>
       </div>
-      <ClosureCalendar anchorDay={dayKey} slots={slots} onChange={setSlots}>
+      <ClosureCalendar anchorDay={dayKey} slots={slots} onChange={setSlots} rules={data.rules}>
         <div className="flex flex-wrap gap-2 border-t border-amber-200 pt-3">
           <button type="button" className="btn-primary" disabled={busy || !selected.length || !slots.length} onClick={() => act("confirm")}>تایید موارد انتخاب‌شده</button>
           <button type="button" className="btn-outline" disabled={busy || !eligibleClasses(report, slots).length} onClick={() => act("confirm", eligibleClasses(report, slots))}>تایید همه کلاس‌های مشمول</button>

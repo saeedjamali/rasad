@@ -434,6 +434,21 @@ export default function SettingsPage() {
             ) : thresholdFields(careForm, setCareForm, "district", "دانش‌آموز")}
           </div>
           <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+            <div className="text-sm font-medium">تعداد روز تعطیل برای کلاس / مدرسه / منطقه</div>
+            <p className="text-xs text-slate-500">پس از تایید، به همین تعداد روزِ بعد تعطیلی ثبت می‌شود. روز تایید جزو این تعداد نیست. جمعه و تعطیل رسمی هم شمرده می‌شود و در آن روزها برای همان کلاس، مدرسه یا منطقه نیازی به ثبت فرم نیست.</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-sm">کلاس
+                <input className="input mt-1" type="number" min="0" max="60" value={careForm.classClosureDays ?? 0} onChange={(e) => setCareForm({ ...careForm, classClosureDays: e.target.value })} />
+              </label>
+              <label className="text-sm">مدرسه
+                <input className="input mt-1" type="number" min="0" max="60" value={careForm.schoolClosureDays ?? 0} onChange={(e) => setCareForm({ ...careForm, schoolClosureDays: e.target.value })} />
+              </label>
+              <label className="text-sm">منطقه
+                <input className="input mt-1" type="number" min="0" max="60" value={careForm.districtClosureDays ?? 0} onChange={(e) => setCareForm({ ...careForm, districtClosureDays: e.target.value })} />
+              </label>
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3 space-y-2">
             <div className="text-sm font-medium">روزهای تعطیل رسمی</div>
             <p className="text-xs text-slate-500">جمعه‌ها همیشه تعطیل است و نیازی به ثبت فرم ندارد. برای بقیه روزها، روز را از تقویم هفته انتخاب کنید و نوبت را مشخص کنید تا مدیر واحد سازمانی در آن نوبت فرم ثبت نکند.</p>
             <HolidayWeek value={holidayDay} closedDays={careForm.closedDays} onPick={setHolidayDay} />
