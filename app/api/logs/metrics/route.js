@@ -20,6 +20,8 @@ export async function GET(req) {
       memoryTotal: current.memoryTotal,
       diskUsed: current.diskUsed,
       diskTotal: current.diskTotal,
+      netIn: current.netIn || 0,
+      netOut: current.netOut || 0,
     },
     history: history.map((row) => ({
       at: row.at,
@@ -28,6 +30,8 @@ export async function GET(req) {
       memoryTotal: row.memoryTotal,
       diskUsed: row.diskUsed,
       diskTotal: row.diskTotal,
+      netIn: row.netIn || 0,
+      netOut: row.netOut || 0,
     })),
   });
 }

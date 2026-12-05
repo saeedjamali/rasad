@@ -8,6 +8,8 @@ const schema = new Schema(
     memoryTotal: { type: Number, default: 0 },
     diskUsed: { type: Number, default: 0 },
     diskTotal: { type: Number, default: 0 },
+    netIn: { type: Number, default: 0 },
+    netOut: { type: Number, default: 0 },
   },
   { timestamps: false }
 );
