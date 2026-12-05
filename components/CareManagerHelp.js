@@ -11,8 +11,7 @@ const CALENDAR_MARKS = [
   { color: "bg-teal-600", label: "فرم ثبت شده" },
   { color: "bg-red-500", label: "کلاس مشمول تعطیلی (در انتظار تایید منطقه)" },
   { color: "bg-amber-500", label: "کلاس تعطیل (تایید منطقه)" },
-  { color: "bg-violet-500", label: "تعطیل رسمی (جمعه یا اعلام مدیر سیستم، به تفکیک نوبت)" },
-  { color: "bg-rose-500", label: "تعطیلی تاییدشده توسط رئیس اداره (به تفکیک نوبت)" },
+  { color: "bg-violet-500", label: "تعطیل رسمی " },
 ];
 
 export function CareCalendarLegend() {
@@ -34,8 +33,7 @@ export function CareGuide({ morningDeadline = "10:00", afternoonDeadline = "14:0
       <div className="font-bold">{title}</div>
       <ul className="space-y-1.5 list-inside list-disc">
         <li>هر فرم فقط در همان روز قابل ثبت و ویرایش است.</li>
-        <li>جمعه تعطیل است و نیازی به ثبت فرم نیست. روز و نوبتی که مدیر سیستم تعطیل رسمی اعلام کند هم ثبت نمی‌خواهد.</li>
-        <li>برای ثبت هر روز باید همان روز را در تقویم انتخاب کنید. روزهای دیگر قابل ثبت نیستند.</li>
+               <li>برای ثبت هر روز باید همان روز را در تقویم انتخاب کنید. روزهای دیگر قابل ثبت نیستند.</li>
         <li>نوبت صبح تا ساعت {fa(morningDeadline)} و نوبت عصر تا ساعت {fa(afternoonDeadline)} باز است. بعد از این ساعت، ثبت همان نوبت بسته می‌شود.</li>
       </ul>
       <CareCalendarLegend />
