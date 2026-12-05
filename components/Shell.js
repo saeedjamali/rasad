@@ -14,7 +14,7 @@ const SCHOOL_ROLES = new Set([ROLES.org_unit_manager]);
 
 function namedCode(name, code) {
   const title = String(name || "").trim();
-  const id = String(code || "").trim();
+  const id = toFaDigits(String(code || "").trim());
   if (title && id) return `${title}(${id})`;
   return title || id;
 }
@@ -26,9 +26,9 @@ function roleContext(user) {
     const items = schools.length
       ? schools.map((school) => ({
           key: school.schoolCode || school.label,
-          label: namedCode(school.schoolName, school.schoolCode) || school.label,
+          label: namedCode(school.schoolName, school.schoolCode) || toFaDigits(school.label),
         }))
-      : (user.schoolCodes || []).filter(Boolean).map((code) => ({ key: code, label: String(code) }));
+      : (user.schoolCodes || []).filter(Boolean).map((code) => ({ key: code, label: toFaDigits(code) }));
     return items.length ? { items } : null;
   }
   if (DISTRICT_ROLES.has(user.activeRole)) {
@@ -87,6 +87,7 @@ export default function Shell({ children }) {
   const [allowDistrictItUsers, setAllowDistrictItUsers] = useState(false);
   const [systemEnabledByRole, setSystemEnabledByRole] = useState({});
   const [anyUserRoleDisabled, setAnyUserRoleDisabled] = useState(false);
+  const [academicYear, setAcademicYear] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
   const router = useRouter();
@@ -136,6 +137,7 @@ export default function Shell({ children }) {
         setAllowReportLookup(Boolean(s.settings?.allowReportLookup?.[d.user?.activeRole]));
         setAllowDistrictItOrgUnits(Boolean(s.settings?.allowDistrictItOrgUnits));
         setAllowDistrictItUsers(Boolean(s.settings?.allowDistrictItUsers));
+        setAcademicYear(s.settings?.activeAcademicYear || "");
         const byRole = st.systemEnabledByRole || s.settings?.systemEnabled || {};
         setSystemEnabledByRole(byRole);
         setAnyUserRoleDisabled(
@@ -157,6 +159,9 @@ export default function Shell({ children }) {
           SYSTEM_ACCESS_ROLES.some((role) => role !== ROLES.admin && byRole[role] === false)
         );
       })
+      .catch(() => {});
+    api("/api/settings")
+      .then((s) => setAcademicYear(s.settings?.activeAcademicYear || ""))
       .catch(() => {});
   }, [path]);
 
@@ -216,6 +221,7 @@ export default function Shell({ children }) {
       setAllowReportLookup(Boolean(s.settings?.allowReportLookup?.[d.user?.activeRole]));
       setAllowDistrictItOrgUnits(Boolean(s.settings?.allowDistrictItOrgUnits));
       setAllowDistrictItUsers(Boolean(s.settings?.allowDistrictItUsers));
+      setAcademicYear(s.settings?.activeAcademicYear || "");
       setRolesOpen(false);
       setShellMsg("");
       router.refresh();
@@ -341,6 +347,11 @@ export default function Shell({ children }) {
           </button>
           <div className="min-w-0">
             <div className="font-bold text-sm truncate">سامانه رصد و پایش درخواست‌ها</div>
+            {academicYear ? (
+              <div className="text-[11px] opacity-80 md:text-slate-500 truncate">
+                سال تحصیلی <span dir="ltr" className="inline-block">{toFaDigits(academicYear)}</span>
+              </div>
+            ) : null}
           </div>
           <div className="ms-auto min-w-0 max-w-[70%] text-end">
             <div className="font-medium text-sm truncate">{user.fullName || user.personnelCode}</div>

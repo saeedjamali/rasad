@@ -220,11 +220,11 @@ function ManagerView({ schools, onError, onClear }) {
       <div className="card p-4 space-y-2">
         <div className="text-sm font-medium">واحد سازمانی: {unitLabel}</div>
         {schools.length > 1 ? (
-          <label className="text-sm block max-w-lg">انتخاب واحد
+          <label className="text-sm block max-w-lg">انتخاب واحد سازمانی
             <select className="input mt-1" value={schoolCode} onChange={(e) => { setSchoolCode(e.target.value); setForm(null); setDayKey(""); }}>
               {units.map((unit) => (
                 <option key={unit.schoolCode} value={unit.schoolCode}>
-                  {unit.schoolName ? `${unit.schoolName} (${unit.schoolCode})` : unit.schoolCode}
+                  {unit.schoolName ? `${unit.schoolName} (${fa(unit.schoolCode)})` : fa(unit.schoolCode)}
                 </option>
               ))}
             </select>
