@@ -5,9 +5,65 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api, roleName } from "@/lib/client";
 import { MENU, ROLE_LABELS, ROLES, SYSTEM_ACCESS_ROLES } from "@/lib/constants";
+import { toFaDigits } from "@/lib/dates";
 import Feedback from "@/components/Feedback";
 
 const MENU_STORAGE = "rasad-menu";
+const DISTRICT_ROLES = new Set([ROLES.district_head, ROLES.district_it, ROLES.district_transfer]);
+const SCHOOL_ROLES = new Set([ROLES.org_unit_manager]);
+
+function namedCode(name, code) {
+  const title = String(name || "").trim();
+  const id = String(code || "").trim();
+  if (title && id) return `${title}(${id})`;
+  return title || id;
+}
+
+function roleContext(user) {
+  if (!user?.activeRole) return null;
+  if (SCHOOL_ROLES.has(user.activeRole)) {
+    const schools = (user.schools || []).filter((school) => school.schoolCode || school.schoolName || school.label);
+    const items = schools.length
+      ? schools.map((school) => ({
+          key: school.schoolCode || school.label,
+          label: namedCode(school.schoolName, school.schoolCode) || school.label,
+        }))
+      : (user.schoolCodes || []).filter(Boolean).map((code) => ({ key: code, label: String(code) }));
+    return items.length ? { items } : null;
+  }
+  if (DISTRICT_ROLES.has(user.activeRole)) {
+    const label = namedCode(user.districtName, user.districtCode);
+    return label ? { items: [{ key: user.districtCode || label, label }] } : null;
+  }
+  return null;
+}
+
+function RoleLine({ user }) {
+  const [open, setOpen] = useState(false);
+  const role = roleName(user.activeRole);
+  const items = roleContext(user)?.items || [];
+  const first = items[0];
+  const rest = items.slice(1);
+  return (
+    <div className="relative text-[11px] opacity-80 md:text-slate-500">
+      <div className="flex items-center justify-end gap-1">
+        <span className="truncate">{first ? `${role} ${first.label}` : role}</span>
+        {rest.length ? (
+          <button type="button" className="shrink-0 underline" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+            {open ? "بستن" : `و ${toFaDigits(rest.length)} مورد دیگر`}
+          </button>
+        ) : null}
+      </div>
+      {open && rest.length ? (
+        <ul className="absolute end-0 top-full z-40 mt-1 min-w-52 rounded-lg border border-slate-200 bg-white p-2 text-start text-slate-800 shadow-lg">
+          {rest.map((item) => (
+            <li key={item.key} className="px-2 py-1">{item.label}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 function MenuIcon({ open }) {
   return open ? (
@@ -286,9 +342,9 @@ export default function Shell({ children }) {
           <div className="min-w-0">
             <div className="font-bold text-sm truncate">سامانه رصد و پایش درخواست‌ها</div>
           </div>
-          <div className="ms-auto min-w-0 max-w-[50%] text-end">
+          <div className="ms-auto min-w-0 max-w-[70%] text-end">
             <div className="font-medium text-sm truncate">{user.fullName || user.personnelCode}</div>
-            <div className="text-[11px] opacity-80 md:text-slate-500 truncate">{roleName(user.activeRole)}</div>
+            <RoleLine user={user} />
           </div>
         </header>
         <main className="flex-1 p-4 md:p-6">
